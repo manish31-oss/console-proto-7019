@@ -1,0 +1,828 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Beacon Console: flow prototype (release 1)</title>
+<style>
+:root{--bk:#5B3DF5;--bk2:#ede9ff;--ink:#1b1b24;--mut:#5a5a6a;--line:#e3e3ec;--ok:#1f8f55;--bad:#c0392b;--warn:#b7791f;--bg:#f6f6fa}
+*{box-sizing:border-box}body{margin:0;font:14px/1.45 -apple-system,Segoe UI,Roboto,sans-serif;color:var(--ink);background:var(--bg)}
+button,select,input,textarea{font:inherit}
+#top{display:flex;gap:10px;align-items:center;padding:8px 14px;background:#14141c;color:#fff;position:sticky;top:0;z-index:50;flex-wrap:wrap}
+#top b{font-size:15px}#top select,#top button{background:#262634;color:#fff;border:1px solid #3a3a4d;border-radius:6px;padding:5px 9px;cursor:pointer}
+#top select{width:auto;max-width:330px}#top .sp{flex:1}#top label{font-size:12px;color:#bbb}
+#wrap{display:flex;height:calc(100vh - 46px)}#side{width:216px;flex:none;background:#fff;border-right:1px solid var(--line);display:flex;flex-direction:column;overflow:auto}#side[hidden]{display:none}#main{flex:1;overflow:auto;position:relative}#insp{width:360px;border-left:1px solid var(--line);background:#fff;overflow:auto;font-size:12.5px}
+#insp.off{display:none}
+.tabs{display:flex;border-bottom:1px solid var(--line);position:sticky;top:0;background:#fff;z-index:2}.tabs button{flex:1;border:0;background:none;padding:9px 4px;cursor:pointer;border-bottom:2px solid transparent;font-size:12px}.tabs button.on{border-color:var(--bk);color:var(--bk);font-weight:600}
+.pad{padding:12px}
+h1{font-size:22px;margin:0 0 6px}h2{font-size:17px;margin:14px 0 6px}h3{font-size:14px;margin:12px 0 4px}
+.card{background:#fff;border:1px solid var(--line);border-radius:6px;padding:14px;margin:10px 0}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.col{display:flex;flex-direction:column;gap:8px}.g2{display:grid;grid-template-columns:1fr 1fr;gap:10px}.g3{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.sp1{flex:1}.mut{color:var(--mut)}.sm{font-size:12px}.ok{color:var(--ok)}.bad{color:var(--bad)}.warn{color:var(--warn)}.b{font-weight:600}.r{text-align:right}.c{text-align:center}
+.btn{background:var(--bk);color:#fff;border:0;border-radius:6px;padding:9px 16px;cursor:pointer;font-weight:600}.btn:hover{filter:brightness(1.08)}
+.btn.sec{background:#fff;color:var(--bk);border:1px solid var(--bk)}.btn.gh{background:#f0f0f6;color:var(--ink)}.btn.dg{background:var(--bad)}.btn.sm{padding:5px 10px;font-size:12px;border-radius:6px;min-height:28px}
+.btn[disabled],.btn.dis{opacity:.45;cursor:not-allowed}.btn.denied{background:#f0f0f6;color:#555;border:1px dashed #8a8a99}
+input[type=text],input[type=tel],input[type=number],input[type=date],input[type=time],input[type=email],select,textarea{width:100%;padding:8px 10px;border:1px solid #cfcfdc;border-radius:8px;background:#fff}
+label.f{display:block;font-size:12px;color:var(--mut);margin-bottom:2px}
+.chip{display:inline-block;padding:2px 9px;border-radius:4px;font-size:12px;font-weight:600;background:#eee;color:#333;white-space:nowrap}
+.chip.g{background:#dff5e8;color:#12663a}.chip.r{background:#fde2e2;color:#a02a1d}.chip.y{background:#fff1cc;color:#8a5a00}.chip.b{background:var(--bk2);color:var(--bk)}.chip.k{background:#e9e9ef}
+table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line);vertical-align:top}th{font-size:12px;color:var(--mut);font-weight:600}
+.note{background:#f4f3ee;border:1px solid #cfcab8;border-radius:6px;padding:6px 9px;margin:8px 0;font-size:12px;color:#3d3a2e}.note b.nl{margin-right:4px}
+.hdr{display:flex;align-items:center;gap:14px;padding:12px 22px;background:#fff;border-bottom:1px solid var(--line)}.hdr .logo{font-weight:800;color:var(--bk);font-size:18px}.hdr a{cursor:pointer;color:var(--ink)}
+.page{max-width:920px;margin:0 auto;padding:18px}
+.big{font-size:22px;font-weight:700}.line{display:flex;justify-content:space-between;padding:4px 0}.line.t{border-top:1px solid var(--line);margin-top:6px;padding-top:8px;font-weight:700}
+.ov{position:absolute;inset:0;background:rgba(10,10,20,.55);display:flex;align-items:flex-start;justify-content:center;padding:30px 12px;overflow:auto;z-index:20}
+.win{background:#fff;border-radius:8px;width:460px;max-width:100%;border:1px solid #999;overflow:hidden}
+.win .wh{padding:12px 16px;color:#fff;display:flex;align-items:center;gap:10px}.win .wb{padding:16px}.win .wf{padding:8px;text-align:center;font-size:12px;color:var(--mut);border-top:1px solid var(--line)}
+.zk{background:#101010;color:#eee;min-height:100%}.zk .hdr{background:#000;border-color:#222;color:#fff}.zk .hdr .logo{color:#f5b301}
+.timer{font-variant-numeric:tabular-nums;font-weight:700;color:var(--bad)}
+.qr{display:block;margin:0 auto;border:8px solid #fff;outline:1px solid var(--line)}
+.res{border-radius:10px;padding:16px;text-align:center;font-size:20px;font-weight:700}.res.ok{background:#dff5e8;color:#12663a}.res.no{background:#fde2e2;color:#a02a1d}.res.wr{background:#fff1cc;color:#8a5a00}
+#toast{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);display:flex;flex-direction:column;gap:6px;z-index:99;align-items:center}
+#toast div{background:#14141c;color:#fff;padding:9px 14px;border-radius:8px;max-width:520px}#toast div.e{background:#a02a1d}
+.msg{border:1px solid var(--line);border-radius:8px;padding:7px 9px;margin:6px 0}.msg .m{color:var(--mut);font-size:12px}
+.tag{font-size:11px;background:#eee;border-radius:4px;padding:1px 5px;margin-left:4px;color:#555}
+details summary{cursor:pointer;font-weight:600;padding:4px 0}
+.steps button{display:block;width:100%;text-align:left;border:1px solid var(--line);background:#fff;border-radius:7px;padding:5px 8px;margin:3px 0;cursor:pointer;font-size:12px}.steps button:hover{background:var(--bk2)}
+.lock{background:#f3f3f8;border:1px solid #c9c9d6;border-radius:6px;padding:6px 9px;font-size:12px;color:#444}
+button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible,summary:focus-visible,a:focus-visible{outline:2px solid #1a56db;outline-offset:2px}#top :focus-visible{outline-color:#fff}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+#side nav{padding:8px 8px 4px;flex:1}.sg{margin:0 0 10px}.sg .gh{font-size:12px;font-weight:600;color:var(--mut);margin:6px 8px 3px}
+.si{display:flex;align-items:center;gap:9px;width:100%;min-height:34px;padding:6px 8px;margin:1px 0;border:0;border-left:3px solid transparent;border-radius:4px;background:none;color:var(--ink);text-align:left;cursor:pointer;position:relative}
+.si:hover{background:#f0f0f6}.si svg{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.si[aria-current=page]{background:var(--bk2);border-left-color:var(--bk);font-weight:700;color:#2a1a9e}
+.si .cnt{margin-left:auto;background:#fde2e2;color:#a02a1d;border-radius:4px;padding:0 6px;font-size:12px;font-weight:700}
+#sideTog{margin:0 8px 8px;display:flex;align-items:center;gap:9px;min-height:34px;padding:6px 8px;border:1px solid var(--line);border-radius:4px;background:#fff;cursor:pointer;color:var(--ink)}#sideTog svg{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+#side.col{width:56px}#side.col .si .t,#side.col .sg .gh,#side.col #sideTog .t{display:none}#side.col .si{justify-content:center;padding:6px 0}#side.col .si .cnt{position:absolute;top:0;right:0;margin:0;padding:0 4px;font-size:11px}#side.col #sideTog{justify-content:center;padding:6px 0}#side.col .sg{border-top:1px solid var(--line);margin:4px 0;padding-top:4px}#side.col .sg:first-child{border-top:0}
+@media(max-width:1099px){#sideTog{display:none}}
+@media(max-width:900px){#insp{position:fixed;right:0;top:46px;bottom:0;z-index:40}}
+</style></head><body>
+<div id="top"></div><div id="wrap"><aside id="side" aria-label="Sidebar"></aside><main id="main"></main><aside id="insp"></aside></div><div id="toast"></div>
+<script>
+/* ===== CORE: helpers, seed data, business rules (all in memory; Reset restores the seed) ===== */
+const $=(s,r=document)=>r.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const R2=n=>Math.round((n+Number.EPSILON)*100)/100;
+const inr=n=>n==null?'Not set':'₹'+Number(n).toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2});
+const ist=(y,m,d,h,mi)=>Date.UTC(y,m-1,d,h,mi)-330*60000;
+const T=(ms,o)=>new Date(ms).toLocaleString('en-IN',Object.assign({timeZone:'Asia/Kolkata'},o));
+const fdt=ms=>T(ms,{weekday:'short',day:'numeric',month:'short',year:'numeric',hour:'numeric',minute:'2-digit'})+' IST';
+const fd=ms=>T(ms,{weekday:'short',day:'numeric',month:'short',year:'numeric'});
+const ftm=ms=>T(ms,{hour:'numeric',minute:'2-digit'})+' IST';
+const val=id=>{const x=document.getElementById(id);return x?(x.type==='checkbox'?x.checked:x.value.trim()):''};
+const num=id=>{const v=val(id);return v===''?null:Number(v)};
+const dtIn=ms=>{const d=new Date(ms+330*60000).toISOString();return [d.slice(0,10),d.slice(11,16)]};
+const fromIn=(d,t)=>d&&t?Date.parse(d+'T'+t+':00Z')-330*60000:null;
+let S,V,uid=1;
+const nid=p=>p+(uid++);
+const GST=18;
+
+const ART_P='Artist-produced',CO_P='Co-produced',BL_P='BeaconLive-produced',INTL=['Off','International act performing in India','Indian artist with buyers abroad'];
+const FIXEDM='Fixed fee',TIERED='Tiered',PCTM='Fixed percentage',MODELS=[FIXEDM,TIERED,PCTM];
+const mkFee=o=>Object.assign({type:null,model:null,fixedAmt:null,pct:null,intl:'Off',confirmed:false,entered:false,fixed:5000,s1:100000,s2:1000000,r1:8,r2:6,ops:false,opsAmt:15000,prod:false,prodCost:null,margin:10,mkt:false,share:null,artistFee:null},o);
+function seed(){
+  uid=100;
+  const s={
+    now:ist(2026,12,16,18,0),
+    conf:{feeRate:5,feeIntl:10,gstFee:GST,gwPct:2,gwGst:GST,ticketGst:null},
+    sc:{down:false},zkLinked:true,
+    cities:['Bengaluru','Mumbai','Delhi','Hyderabad'],
+    palettes:['Sunset','Ocean','Forest'],
+    artists:[
+      {id:'zk',name:'Zakir Khan Live',palette:'Sunset',status:'Active',sharing:false,desc:'Stand-up by Zakir Khan.',sites:['zakirkhanlive.com'],
+       accounts:[{id:'ac1',label:'HDFC ****4521',verified:true,log:['Added and verified by Asha Rao']},{id:'ac2',label:'ICICI ****0088',verified:false,log:['Added by Asha Rao']}]},
+      {id:'sc',name:'Standup Collective',palette:'Ocean',status:'Active',sharing:false,desc:'Open mic nights.',sites:['standupcollective.in'],
+       accounts:[{id:'ac3',label:'SBI ****7712',verified:true,log:['Added and verified by Asha Rao']}]}],
+    users:[{id:'u1',name:'Asha Rao',contact:'+91 98000 00001'},{id:'u2',name:'Ravi Nair',contact:'+91 98000 00002'},{id:'u3',name:'Meera Shah',contact:'+91 98000 00003'},
+      {id:'u4',name:'Imran Khan',contact:'+91 98000 00004'},{id:'u5',name:'Neha Joshi',contact:'+91 98000 00005'},{id:'u6',name:'Karan Malhotra',contact:'+91 98000 00006'},{id:'u7',name:'Dev Patel',contact:'+91 98000 00007'}],
+    links:[{id:'l1',user:'u1',role:'Beacon admin',artist:null,city:null},{id:'l2',user:'u2',role:'Beacon team',artist:null,city:null},
+      {id:'l3',user:'u3',role:'Artist',artist:'zk',city:null},{id:'l4',user:'u4',role:'Door',artist:'zk',city:'Bengaluru'},
+      {id:'l5',user:'u5',role:'Door',artist:'zk',city:null},{id:'l6',user:'u5',role:'Door',artist:'sc',city:null},{id:'l7',user:'u6',role:'Artist',artist:'sc',city:null}],
+    events:[
+      {id:'e1',artist:'zk',name:'Zakir Khan: The Secret Show',desc:'One night, one room, no recordings. A private show for the fans who asked for it.',
+       start:ist(2026,12,20,19,0),end:ist(2026,12,20,21,30),venue:'Palace Grounds Hall',addr:'Palace Road, Bengaluru',vstate:'Karnataka',city:'Bengaluru',lang:'Hindi',run:'2 h 30 min',
+       things:'Doors open 2 hours before start. Phones in pouches. No re-entry.',faqs:[['Can I bring a friend?','Each ticket admits the number shown on it.'],['Is there parking?','Limited. Use a cab.']],
+       note:'Carry a government photo ID. Keep your QR ready on your phone.',base:'Published',price:1200,cap:54,salesFrom:ist(2026,12,10,10,0),salesTo:ist(2026,12,20,17,0),
+       lead:2,thr:50,max:5,vis:'Private',link:'x7k2-secret-blr',acc:'ac1',fee:mkFee({type:ART_P,model:TIERED,confirmed:true,entered:true}),by:'Meera Shah'},
+      {id:'e2',artist:'zk',name:'Zakir Khan: Secret Show, Mumbai',desc:'',start:null,end:null,venue:'',addr:'',vstate:'',city:'Mumbai',lang:'Hindi',run:'',things:'',faqs:[],note:'',
+       base:'Draft',price:null,cap:80,salesFrom:null,salesTo:null,lead:2,thr:50,max:5,vis:'Private',link:'m4q9-secret-bom',acc:null,fee:mkFee({}),by:'Meera Shah'},
+      {id:'e3',artist:'sc',name:'Open Mic Night (co-produced)',desc:'Ten new comics, one stage.',start:ist(2026,12,18,20,0),end:ist(2026,12,18,22,0),venue:'The Loft',addr:'Bandra West, Mumbai',vstate:'Maharashtra',city:'Mumbai',lang:'English',run:'2 h',
+       things:'',faqs:[],note:'',base:'Published',price:1500,cap:60,salesFrom:ist(2026,12,10,10,0),salesTo:ist(2026,12,18,18,0),lead:2,thr:50,max:5,vis:'Private',link:'o3pz-openmic',acc:'ac3',accAuto:true,
+       fee:mkFee({type:CO_P,model:TIERED,confirmed:true,entered:true,ops:true,prod:true,prodCost:6000,share:60}),by:'Karan Malhotra'},
+      {id:'e4',artist:'sc',name:'Comedy Special (BeaconLive-produced)',desc:'A fixed-fee special produced and sold by BeaconLive.',start:ist(2026,12,19,20,0),end:ist(2026,12,19,22,0),venue:'Town Hall',addr:'Connaught Place, New Delhi',vstate:'Delhi',city:'Delhi',lang:'Hindi',run:'2 h',
+       things:'',faqs:[],note:'',base:'Published',price:800,cap:100,salesFrom:ist(2026,12,10,10,0),salesTo:ist(2026,12,19,18,0),lead:2,thr:50,max:5,vis:'Private',link:'c9ds-special',acc:'ac3',accAuto:true,
+       fee:mkFee({type:BL_P,confirmed:true,entered:true,artistFee:30000,prod:true,prodCost:20000}),by:'Karan Malhotra'},
+      {id:'e5',artist:'zk',name:'Zakir Khan: Diaspora Night (foreign buyers)',desc:'An Indian artist, with fans buying from abroad.',start:ist(2026,12,21,19,0),end:ist(2026,12,21,21,30),venue:'Jio Convention Centre',addr:'BKC, Mumbai',vstate:'Maharashtra',city:'Mumbai',lang:'Hindi',run:'2 h 30 min',
+       things:'',faqs:[],note:'',base:'Published',price:2000,cap:100,salesFrom:ist(2026,12,10,10,0),salesTo:ist(2026,12,21,17,0),lead:2,thr:50,max:5,vis:'Private',link:'d5nr-diaspora',acc:'ac1',
+       fee:mkFee({type:ART_P,model:TIERED,intl:INTL[2],confirmed:true,entered:true}),by:'Meera Shah'}],
+    fans:{},bookings:[],payments:[],refunds:[],invoices:[],notes:[],msgs:[],audit:[],waitlist:[],payouts:{},unmatched:[],artistInv:[],sup:[],denied:0,counters:{ref:1,inv:1,cn:1}
+  };
+  S=s;
+  const fan=(p,n,e)=>S.fans[p]={phone:p,name:n,email:e,country:'India',consent:false};
+  fan('9820011111','Priya Sharma','priya@example.com');fan('9820022222','Rahul Verma','rahul@example.com');fan('9820033333','Sana Qureshi','sana@example.com');fan('9820044444','Meghna Rao','meghna@example.com');
+  S.fans['9820011111'].zk=true;
+  fan('9820101010','Karthik Iyer','karthik@example.com');fan('9820202020','Nisha Bhat','nisha@example.com');fan('9820303030','Aman Gill','aman@example.com');fan('+442071234567','Oliver Grant','oliver@example.co.uk');S.fans['+442071234567'].country='United Kingdom';
+  seedPaid('9820011111','e1',2);seedPaid('9820022222','e1',1);seedPaid('9820033333','e1',1);
+  [['9820044444',5],['9820101010',5],['9820202020',5],['9820303030',5]].forEach(x=>seedPaid(x[0],'e3',x[1]));seedPaid('9820044444','e4',4);seedPaid('9820101010','e4',6);
+  seedPaid('9820011111','e5',3);seedPaid('+442071234567','e5',2);
+  S.unmatched.push({id:'um1',gw:'CF-90417',amount:1270.8,ev:'e1',state:'Unresolved',note:'Payment arrived with no matching booking',refund:null});
+  S.msgs=[];S.audit=[];
+  return s;
+}
+function seedPaid(phone,evId,qty){const e=EVT(evId),b=newBooking(S.fans[phone],e,qty);b.state='Confirmed';b.hist=[{from:null,to:'Held',reason:'Fan landed on the cart',t:S.now-864e5,who:'Fan'},{from:'Held',to:'Payment pending',reason:'Fan tapped Pay',t:S.now-864e5,who:'Fan'},{from:'Payment pending',to:'Confirmed',reason:'Payment confirmed',t:S.now-864e5,who:'System'}];
+  recPayment(b,'confirmed');mkInvoice(b);b.hold=0;return b}
+
+/* ---------- lookups ---------- */
+const EVT=id=>S.events.find(e=>e.id===id),ART=id=>S.artists.find(a=>a.id===id),USR=id=>S.users.find(u=>u.id===id),BK=r=>S.bookings.find(b=>b.ref===r);
+const venueState=e=>e.vstate||'Not set';
+function evState(e){if(e.base==='Cancelled')return'Cancelled';if(e.base==='Draft')return'Draft';
+  if(S.now>=e.end)return'Completed';if(S.now>=e.start-e.lead*36e5)return'Check-in open';return'Published'}
+const LIVE=['Confirmed','Checked in'],ACTIVE=['Held','Payment pending','Confirmed','Checked in'];
+function holdLive(b){return b.state==='Held'&&b.hold>Date.now()}
+function seatsTaken(e){return S.bookings.filter(b=>b.ev===e.id&&(LIVE.includes(b.state)||b.state==='Payment pending'||holdLive(b))).reduce((a,b)=>a+b.qty,0)}
+function sold(e){return S.bookings.filter(b=>b.ev===e.id&&LIVE.includes(b.state)).reduce((a,b)=>a+b.qty,0)}
+const left=e=>Math.max(0,e.cap-seatsTaken(e));
+function hasLock(e){return S.bookings.some(b=>b.ev===e.id&&(LIVE.includes(b.state)||b.state==='Payment pending'||holdLive(b)))}
+function salesState(e){if(e.salesFrom&&S.now<e.salesFrom)return'notstarted';if(e.salesTo&&S.now>e.salesTo)return'ended';return'open'}
+const feeOf=e=>e.fee;
+const TC=t=>({[ART_P]:'A',[CO_P]:'C',[BL_P]:'B'})[t]||'';
+function feeMissing(f){const m=[];if(!f.type)return['show type'];
+  if(f.type!==BL_P){if(!f.model)m.push('platform-fee model not chosen');else if(f.model===FIXEDM){if(f.fixedAmt==null)m.push('platform fee fixed amount')}else if(f.model===PCTM){if(f.pct==null)m.push('platform fee percentage')}else ['fixed','s1','s2','r1','r2'].forEach(k=>{if(f[k]==null)m.push('platform fee '+({fixed:'fixed amount up to the first step',s1:'first step',s2:'second step',r1:'rate on the first band',r2:'rate on the second band'})[k])})}
+  if(f.ops&&f.opsAmt==null)m.push('ops charge');if(f.prod&&f.type!==ART_P&&f.margin==null)m.push('production margin');
+  if(f.type===CO_P&&f.share==null)m.push('profit share');if(f.type===BL_P&&f.artistFee==null)m.push('artist fee');return m}
+const feeSet=e=>!!(e.fee.type&&e.fee.confirmed&&e.fee.entered);
+
+/* ---------- money ---------- */
+function price(e,q,foreign){const t=R2(e.price*q),rate=foreign?S.conf.feeIntl:S.conf.feeRate,fee=rate==null?0:R2(t*rate/100),g=rate==null?0:R2(fee*S.conf.gstFee/100);return{ticket:t,fee,gst:g,total:R2(t+fee+g),hasFee:rate!=null,rate,foreign:!!foreign}}
+const gwCost=t=>{const c=R2(t*S.conf.gwPct/100);return{charge:c,gst:R2(c*S.conf.gwGst/100)}};
+/* platform fee, marginal: fixed up to step 1, r1 on the part between the steps, r2 above step 2 (R98, R101) */
+const PLAT=(rev,f)=>{if(f.model===FIXEDM)return R2(f.fixedAmt||0);if(f.model===PCTM)return R2(rev*(f.pct||0)/100);const a=Math.min(rev,f.s2)-f.s1,b=rev-f.s2;return R2(f.fixed+(a>0?a*f.r1/100:0)+(b>0?b*f.r2/100:0))};
+/* R107: model name (Tiered stands in as an estimate until Beacon admin chooses) and the working, for the form, summary, payout and invoice */
+const feeName=f=>f.model||TIERED;
+const feeWork=(f,rev)=>f.model===FIXEDM?'fixed fee '+inr(f.fixedAmt):f.model===PCTM?(f.pct==null?'percentage not set':f.pct+'% of '+inr(rev)):'fixed '+inr(f.fixed)+' up to '+inr(f.s1)+(rev>f.s1?'; '+f.r1+'% of the part to '+inr(Math.min(rev,f.s2)):'')+(rev>f.s2?'; '+f.r2+'% of the part above '+inr(f.s2):'');
+const svc=f=>({ops:f.ops?(f.opsAmt||0):0,prod:(f.type!==ART_P&&f.prod)?R2((f.prodCost||0)*(1+f.margin/100)):0});
+/* what the artist pays and gets on ticket revenue rev (ex-GST), by show type (R97, R98, R102). The gateway fee is never here (R99). */
+function econ(f,rev){const t=f.type;if(!t)return null;const s=svc(f),o={type:t,rev,fee:0,feeGst:0,ops:s.ops,prod:s.prod,share:f.share,payout:0,owes:0,profit:null,artistCut:null,beaconCut:null,cost:0,beaconResult:null};
+  if(t===BL_P){o.payout=f.artistFee||0;o.beaconResult=R2(rev-o.payout-(f.prodCost||0));o.ops=0;o.prod=0;return o}
+  o.fee=PLAT(rev,f);o.feeGst=R2(o.fee*S.conf.gstFee/100);
+  if(t===ART_P){const n=R2(rev-o.fee-o.ops);o.net=n;o.payout=Math.max(0,n);o.owes=Math.max(0,-n)}
+  else{o.profit=R2(rev-o.fee-o.ops-o.prod);if(f.share!=null){o.artistCut=R2(o.profit*f.share/100);o.beaconCut=R2(o.profit-o.artistCut);o.payout=Math.max(0,o.artistCut);o.owes=Math.max(0,-o.artistCut)}}
+  o.cost=R2(o.fee+o.feeGst+o.ops+o.prod);return o}
+const revSold=e=>R2(S.bookings.filter(b=>b.ev===e.id&&(LIVE.includes(b.state)||(e.base==='Cancelled'&&b.hist.some(h=>h.to==='Confirmed')))).reduce((a,b)=>a+b.pb.ticket,0));
+const REASONS={S1:['Artist cancels by choice',0],S2:['Artist cannot perform',0],S3:['Natural disaster or weather',1],S4:['Government, police or permission order',1],S5:['Venue cause',0],S6:['BeaconLive cause',0],S7:['Low sales',0]};
+const noFault=c=>c==='S3'||c==='S4';
+function refundOf(b,code){return noFault(code)?{amount:b.pb.ticket,feeBack:0,gstBack:0}:{amount:b.pb.total,feeBack:b.pb.fee,gstBack:b.pb.gst}}
+function bearer(t,code,vb){const a=t===ART_P,c=t===CO_P;
+  if(code==='S1'||code==='S2')return a?'The artist bears every cost, recovered by a Beacon invoice and chased in the Finance ERP (no deposit)':c?'The show\'s profit and loss, in the profit ratio; the convenience fee returned is Beacon\'s':'Beacon pays the fan and claims the artist as the contract says (outside the platform)';
+  if(code==='S3'||code==='S4')return'Beacon bears the gateway fee. Other sunk costs stay with whoever spent them'+(c?', in the profit ratio':'');
+  if(code==='S5')return'Whoever booked the venue bears the cost ('+(vb||'not recorded')+' booked it), with a claim against the venue';
+  if(code==='S6')return'Beacon bears everything. The artist may claim compensation';
+  if(code==='S7')return a?'The artist':c?'The profit ratio':'Beacon';return''}
+/* what a cancelled event costs the artist (R100, R104): platform fee and ops apply except S6; cost recovery by show type */
+function cancelEcon(e){const c=e.cancel,f=e.fee,t=f.type;if(!c)return null;
+  if(t===BL_P)return{lines:[],owed:0,note:'BeaconLive-produced: Beacon pays the fans and claims the artist as the contract says, outside the platform. No Beacon invoice.'};
+  if(c.code==='S6')return{lines:[],owed:0,note:'BeaconLive cause: no platform fee and no ops charge; nothing is invoiced to the artist.'};
+  const sold=revSold(e),fee=sold>0?PLAT(sold,f):0,feeGst=R2(fee*S.conf.gstFee/100),s=svc(f);
+  const pay=S.payments.filter(p=>BK(p.ref)&&BK(p.ref).ev===e.id&&p.result==='confirmed'),gw=R2(pay.reduce((a,p)=>a+p.charge+p.gst,0)),ret=R2(S.refunds.filter(r=>r.ev===e.id&&!r.manual).reduce((a,r)=>a+(r.feeBack||0)+(r.gstBack||0),0));
+  const bears=['S1','S2','S7'].includes(c.code)||(c.code==='S5'&&c.venueBy==='Artist');
+  const cost=bears?(t===ART_P?R2(gw+ret):gw):0;
+  const lines=[['Platform fee, '+feeName(f)+' model, on what was sold ('+inr(sold)+'; '+feeWork(f,sold)+')',fee],['GST on the platform fee (treatment open with the tax adviser)',feeGst]];if(s.ops)lines.push(['Ops charge',s.ops]);if(s.prod)lines.push(['Production at cost plus '+f.margin+'%',s.prod]);
+  if(cost)lines.push(['Cost of the cancelled show borne by the artist (refunds and payment costs)',cost]);
+  const tot=R2(lines.reduce((a,l)=>a+l[1],0));
+  if(t===ART_P)return{lines,owed:tot,sold,note:'Recovered by a Beacon invoice to the artist, chased in the Finance ERP. No deposit.'};
+  const sh=f.share==null?null:R2(tot*f.share/100);return{lines,owed:sh,total:tot,sold,note:'Co-produced: the loss is shared in the profit ratio ('+(f.share==null?'share not entered':f.share+'% artist')+').',split:true}}
+
+/* ---------- messages and audit ---------- */
+function msg(code,name,to,ch,body,ref){const m={id:nid('m'),code,name,to,ch,body,ref,t:S.now,res:'sent'};S.msgs.unshift(m);toast(`${code} ${name} → ${to} (${ch})`);return m}
+function actor(){const p=V&&V.persona;if(!p||p==='fan'||p==='fanzk')return{who:'Fan',role:'Fan'};const u=PERS[p].user;return{who:USR(u).name,role:roleOf(u)}}
+function aud(action,obj,before,after){const a=actor();S.audit.unshift({id:nid('a'),t:S.now,who:a.who,role:a.role,action,obj,before:before??'',after:after??''})}
+function toast(t,err){const d=document.createElement('div');d.textContent=t;if(err)d.className='e';$('#toast').appendChild(d);setTimeout(()=>d.remove(),err?4200:3200)}
+function deny(why){S.denied++;aud('permission_denied',why);toast('Not allowed: '+why,true);insp()}
+
+/* ---------- booking engine ---------- */
+function genRef(){const c='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';let x=S.counters.ref++*7919;let r='';for(let i=0;i<6;i++){r+=c[x%c.length];x=Math.floor(x/c.length)+i*13+17}return'BL-'+r}
+function setState(b,to,reason,who){b.hist.push({from:b.state,to,reason,t:S.now,who:who||'System'});b.state=to}
+function newBooking(fan,e,qty){const b={ref:genRef(),fan:fan.phone,ev:e.id,qty,shared:!!ART(e.artist).sharing,state:'Held',hold:Date.now()+7*60000,pb:price(e,qty,fan.country!=='India'&&e.fee.intl===INTL[2]),hist:[],cr:S.now};
+  b.hist.push({from:null,to:'Held',reason:'Fan landed on the cart, 7 minute hold starts',t:S.now,who:'Fan'});S.bookings.push(b);return b}
+function recPayment(b,result,late){const g=gwCost(b.pb.total);const p={id:nid('p'),ref:b.ref,gw:'CF-'+(80000+uid),method:['UPI','Card','Net banking'][uid%3],amount:b.pb.total,result,charge:g.charge,gst:g.gst,t:S.now,late:!!late};S.payments.push(p);return p}
+function mkInvoice(b){const e=EVT(b.ev);const i={no:'BL/INV/'+String(S.counters.inv++).padStart(5,'0'),ref:b.ref,ev:e.id,t:S.now,pos:venueState(e),total:b.pb.total};S.invoices.push(i);return i}
+const INV=ref=>S.invoices.find(i=>i.ref===ref),FAN=b=>S.fans[b.fan];
+function confirmBooking(b){setState(b,'Confirmed','Payment confirmed while hold live','System');recPayment(b,'confirmed');mkInvoice(b);const f=FAN(b),e=EVT(b.ev);
+  msg('M02','Booking confirmation with ticket',f.email,'Email',`${e.name}: ${b.ref}. Admits ${b.qty}. QR ticket and retrieval link inside.`,b.ref);
+  msg('M02','Booking confirmation with ticket',f.phone,'WhatsApp (when available)',`Your ticket for ${e.name}, ${b.ref}.`,b.ref);
+  msg('M16','Invoice ready',f.email,'Email',`Invoice for ${b.ref} is ready to download.`,b.ref)}
+function startRefund(b,type,reason,who,o){const e=EVT(b.ev);o=o||{};
+  const r={id:nid('r'),ref:b.ref,ev:e.id,type,amount:o.amount??b.pb.total,feeBack:o.feeBack??b.pb.fee,gstBack:o.gstBack??b.pb.gst,state:'Refund started',reason,code:o.code||null,who:who||'Automatic',t:S.now,
+    bearer:o.bearer||'Gateway cost borne by Beacon (not returned by the gateway, R90)'};
+  S.refunds.push(r);setState(b,'Refund started','Refund: '+type,who||'System');return r}
+function completeRefund(r){if(r.state==='Refunded')return;r.state='Refunded';const b=BK(r.ref);if(!b){return}setState(b,'Refunded','Refund processed','System');const f=FAN(b),e=EVT(b.ev);
+  msg('M09','Refund completed',f.email,'Email',`${inr(r.amount)} refunded to the original payment method for ${b.ref}. Refunds reach you in 7 to 10 working days.${noFault(r.code)?' The convenience fee was not refunded because the show was cancelled for a reason outside the artist\'s and Beacon\'s control.':''}`,b.ref);
+  if(INV(b.ref)){const c={no:'BL/CN/'+String(S.counters.cn++).padStart(5,'0'),ref:b.ref,inv:INV(b.ref).no,amount:r.amount,t:S.now};S.notes.push(c);
+    msg('M17','Credit note ready',f.email,'Email',`Credit note ${c.no} for ${b.ref} is ready to download.`,b.ref)}}
+function settlePending(b){const e=EVT(b.ev),st=evState(e),f=FAN(b);b.slow=false;
+  if(st==='Cancelled'){recPayment(b,'late',true);startRefund(b,'event cancelled','Payment completed after the event was cancelled','Automatic',{code:'late',bearer:'Beacon bears the gateway cost (payment after a cancel, R53, R104)'});msg('M10','Event cancelled',f.email,'Email','The event was cancelled; your payment is refunded in full. Refunds take 7 to 10 working days.',b.ref);return'refund'}
+  if(st==='Completed'){recPayment(b,'late',true);startRefund(b,'late payment','Payment confirmed after the event ended','Automatic');msg('M05','Late payment refunded',f.email,'Email','Your payment arrived after the event ended and is refunded in full.',b.ref);return'refund'}
+  confirmBooking(b);return'ticket'}
+function expire(b,why){setState(b,'Expired',why,'System')}
+function tick(){let ch=false;const now=Date.now();
+  S.bookings.forEach(b=>{if(b.state==='Held'&&b.hold&&b.hold<now){const e=EVT(b.ev);expire(b,'Hold ended');ch=true;
+      if(V.fan&&V.fan.ref===b.ref)V.fan.screen='expired'}
+    if(b.state==='Payment pending'&&b.hold&&b.hold+180000<now&&!b.slow){expire(b,'Hold ended and the 3 extra minutes ran out before the payment was confirmed');ch=true;if(V.fan&&V.fan.ref===b.ref)V.fan.screen='expired'}});
+  document.querySelectorAll('[data-hold]').forEach(el=>{const b=BK(el.dataset.hold);if(!b)return;const s=Math.max(0,Math.round((b.hold-now)/1000));el.textContent=Math.floor(s/60)+':'+String(s%60).padStart(2,'0')});
+  S.events.forEach(e=>{if(evState(e)==='Completed'){S.bookings.filter(b=>b.ev===e.id&&b.state==='Held').forEach(b=>{expire(b,'Event completed');ch=true});if(feeSet(e))raiseArtistInv(e)}});
+  S.events.forEach(e=>{if(left(e)>0&&S.waitlist.some(w=>w.ev===e.id&&!w.notified))notifyWL(e)});
+  if(ch&&!['form','fee'].includes(V.st.screen))render()}
+
+/* ---------- event actions ---------- */
+function cancelEvent(e,c){if(e.base==='Cancelled')return-1;const was=evState(e);e.base='Cancelled';e.cancel=c;e.reason=c.code+' '+REASONS[c.code][0];let n=0;const bt=bearer(e.fee.type,c.code,c.venueBy);
+  S.bookings.filter(b=>b.ev===e.id).forEach(b=>{
+    if(b.state==='Held'){expire(b,'Event cancelled');b.notice=true}
+    else if(b.state==='Payment pending'){expire(b,'Event cancelled (a payment already in progress that lands is refunded in full)');b.inflight=true}
+    else if(LIVE.includes(b.state)){const o=refundOf(b,c.code);startRefund(b,'event cancelled','Event cancelled, '+e.reason,'Automatic',Object.assign({code:c.code,bearer:bt},o));n++;const f=FAN(b);
+      const body=`${e.name} has been cancelled (${REASONS[c.code][0]}). Refund: ticket price ${inr(b.pb.ticket)}${o.feeBack||o.gstBack?`, convenience fee ${inr(o.feeBack)} and GST on it ${inr(o.gstBack)}`:''}, total ${inr(o.amount)}. Refunds take 7 to 10 working days.${noFault(c.code)?' The convenience fee is not refunded: the cancel was outside the artist\'s and Beacon\'s control.':''}`;
+      msg('M10','Event cancelled',f.email,'Email',body,b.ref);msg('M10','Event cancelled',f.phone,'WhatsApp (when available)',`${e.name} cancelled. Refund ${inr(o.amount)}, 7 to 10 working days.`,b.ref)}});
+  S.waitlist=S.waitlist.filter(w=>w.ev!==e.id);
+  aud('Event cancelled',e.name,was,e.reason+' · show type '+(e.fee.type||'not set')+' · flag '+e.fee.intl);
+  if(noFault(c.code))aud('No-fault flag set',e.name,'',c.nfWhy);if(c.code==='S5')aud('Venue booked by recorded',e.name,'',c.venueBy);
+  if(feeSet(e))raiseArtistInv(e);
+  return n}
+function mkAInv(e){const f=e.fee,t=f.type,cancelled=e.base==='Cancelled';if(t===BL_P)return null;
+  const estRev=R2((e.cap||0)*(e.price||0)),estFee=PLAT(estRev,f);let lines=[],owed=0,rev,fee,note='',x=null;
+  if(cancelled){const ce=cancelEcon(e);if(!ce.lines.length)return null;rev=ce.sold??0;lines=ce.lines.map(l=>[l[0],l[1]]);owed=ce.owed||0;fee=lines.length?lines[0][1]:0;note=ce.note}
+  else{const c=calc(e);x=c.x;rev=x.rev;fee=x.fee;lines=[['Platform fee, '+feeName(f)+' model, on final revenue '+inr(rev)+' ('+feeWork(f,rev)+')',x.fee],['GST on the platform fee (treatment open with the tax adviser)',x.feeGst]];if(x.ops)lines.push(['Ops charge',x.ops]);if(x.prod)lines.push(['Production at cost plus '+f.margin+'%',x.prod]);if(f.mkt)lines.push(['Content and marketing (charge not set)',null]);
+    owed=x.owes;if(t===ART_P)note=x.owes>0?'The show earned less than the platform fee and services: the artist owes the balance, payable on this invoice.':'Fee and services are netted against the payout.';
+    else note=x.owes>0?'Loss case: the artist\'s share of the loss is payable on this invoice.':'Fee, services and production come out of the profit before the split; nothing payable.'}
+  return{type:t,lines,owed:R2(owed||0),estRev,estFee,finalRev:rev,finalFee:fee,note,split:x&&x.profit!=null?{profit:x.profit,share:f.share,artistCut:x.artistCut,beaconCut:x.beaconCut}:null,cancelled}}
+function raiseArtistInv(e,refresh){const old=S.artistInv.find(i=>i.ev===e.id);if(old&&!refresh)return;if(old&&payoutOf(e).status!=='Not paid')return;if(!feeSet(e)||(e.base==='Cancelled'&&!e.cancel))return;const m=mkAInv(e);if(!m)return;
+  if(old){Object.assign(old,m);return}S.artistInv.push(Object.assign({no:'BL/AINV/'+String(S.artistInv.length+1).padStart(4,'0'),ev:e.id,artist:e.artist,t:S.now},m))}
+function calc(e){const bs=S.bookings.filter(b=>b.ev===e.id&&LIVE.includes(b.state)),rev=R2(bs.reduce((a,b)=>a+b.pb.ticket,0)),set=feeSet(e);const x=e.fee.type?econ(e.fee,rev):null;
+  return{rev,x,set,fee:x?x.fee:null,ops:x?x.ops:0,payout:set&&x&&e.base!=='Cancelled'?x.payout:null,owes:set&&x?x.owes:0,
+    collected:R2(bs.reduce((a,b)=>a+b.pb.total,0)),convFee:R2(bs.reduce((a,b)=>a+b.pb.fee,0)),convGst:R2(bs.reduce((a,b)=>a+b.pb.gst,0)),count:bs.length}}
+function payoutOf(e){return S.payouts[e.id]||(S.payouts[e.id]={status:'Not paid'})}
+function payoutStatus(e){const st=evState(e);if(st==='Cancelled')return'No payout (event cancelled)';if(st!=='Completed')return'Not yet payable';const c=calc(e);if(c.set&&!(c.payout>0))return'No payout (nothing payable)';return payoutOf(e).status}
+function gate(e){const c=calc(e),acc=ART(e.artist).accounts.find(a=>a.id===e.acc);
+  return[{ok:evState(e)==='Completed',t:'Event is Completed'},
+   {ok:!S.bookings.some(b=>b.ev===e.id&&b.state==='Payment pending'),t:'No booking in Payment pending'},
+   {ok:!S.bookings.some(b=>b.ev===e.id&&b.state==='Refund started'),t:'No booking in Refund started'},
+   {ok:!S.unmatched.some(u=>u.ev===e.id&&u.state==='Unresolved'),t:'No unresolved unmatched payment'},
+   {ok:c.set,t:'Fee terms entered and show type confirmed, so the console can work out the payout'},
+   {ok:c.set&&c.payout>0,t:'There is something payable (the payout is above zero)'},
+   {ok:c.set&&(e.fee.type===BL_P||c.payout<=c.collected),t:'Amount is within the cap (ticket money collected minus refunds; a fixed artist fee is not capped)'},
+   {ok:!!(acc&&acc.verified),t:'Chosen payout account is verified (needed to mark Paid)',paidOnly:true}]}
+function publishChecks(e){const m=[];['name','venue','addr','city'].forEach(k=>{if(!e[k])m.push('Add the '+({name:'event name',venue:'venue name',addr:'venue address',city:'city'})[k])});
+  if(!e.vstate)m.push('Choose the venue state');if(!e.start)m.push('Set the date and start time');else if(e.end&&e.end<=S.now)m.push('The event has already ended: choose a future date');if(!e.end)m.push('Set the end time');
+  if(e.start&&e.end&&e.end<=e.start)m.push('End time must be after the start');if(e.price==null||!(e.price>0))m.push('Set a ticket price above 0');if(!e.cap)m.push('Set the capacity');
+  if(!e.salesFrom||!e.salesTo)m.push('Set the sales window');else if(e.salesTo<=e.salesFrom)m.push('Sales window end must be after its start');
+  if(e.salesTo&&e.end&&e.salesTo>e.end)m.push('Sales must end by the event end time');
+  const f=e.fee;if(!f.type)m.push('Choose the show type');else{if(!f.confirmed)m.push('Beacon admin has not confirmed the show type and the international flag');feeMissing(f).forEach(x=>m.push('Fee terms: '+x+(/not chosen/.test(x)?'':' not entered by Beacon admin')));if(!f.entered&&!feeMissing(f).length)m.push('Fee terms have not been entered and confirmed by Beacon admin')}
+  if(!e.acc)m.push('Pick a payout account');return m}
+
+/* ---------- roles ---------- */
+const PERS={
+ fan:{label:'Fan on beaconlive.in',kind:'fan'},fanzk:{label:'Fan on zakirkhanlive.com',kind:'fan'},
+ door1:{label:'Door: Imran (ZK, Bengaluru only)',kind:'staff',user:'u4'},door2:{label:'Door: Neha (ZK + Standup Collective)',kind:'staff',user:'u5'},
+ art1:{label:'Artist user: Meera (Zakir Khan Live)',kind:'staff',user:'u3'},art2:{label:'Artist user: Karan (Standup Collective)',kind:'staff',user:'u6'},
+ team:{label:'Beacon team: Ravi',kind:'staff',user:'u2'},admin:{label:'Beacon admin: Asha',kind:'staff',user:'u1'},gone:{label:'Staff with no usable link: Dev',kind:'staff',user:'u7'}};
+const linksOf=u=>S.links.filter(l=>l.user===u);
+const roleOf=u=>{const l=linksOf(u)[0];return l?l.role:'No link'};
+function me(){const p=PERS[V.persona];return p.kind==='staff'?{u:USR(p.user),role:roleOf(p.user),links:linksOf(p.user)}:null}
+const role=()=>{const m=me();return m?m.role:'Fan'};
+function myArtists(){const m=me();return m?m.links.filter(l=>l.artist).map(l=>ART(l.artist)):[]}
+function visibleEvents(){const m=me(),r=m.role;if(r==='Beacon admin'||r==='Beacon team')return S.events;
+  if(r==='Artist')return S.events.filter(e=>e.artist===V.st.artist);return[]}
+function scopeEvents(){const m=me();return S.events.filter(e=>m.links.some(l=>l.artist===e.artist&&(!l.city||l.city===e.city)&&['Door','Artist'].includes(l.role)))}
+function doorEvents(){return scopeEvents().filter(e=>!['Draft','Completed','Cancelled'].includes(evState(e)))}
+const CAN={createEvent:['Artist','Beacon admin'],editEvent:['Artist','Beacon admin'],cancelSales:['Beacon admin'],feeTerms:['Beacon admin'],optIn:['Artist','Beacon admin'],acc:['Artist','Beacon admin'],noFault:['Beacon admin'],markReady:['Beacon team','Beacon admin'],markPaid:['Beacon admin'],
+  manualRefund:['Beacon team','Beacon admin'],undo:['Artist','Beacon admin'],scan:['Door','Artist'],admin:['Beacon admin'],support:['Beacon team','Beacon admin'],audit:['Beacon team','Beacon admin'],pii:['Beacon team','Beacon admin']};
+const can=a=>CAN[a].includes(role());
+/* ===== console build: no fan screens. Only the helpers the console needs, plus fan simulators ===== */
+const A={};
+const note=t=>V.ui.notes?`<div class="note"><b class="nl">PRD note:</b>${t}</div>`:'';
+function notifyWL(e){S.waitlist.filter(w=>w.ev===e.id&&!w.notified).forEach(w=>{w.notified=S.now;msg('M13','Tickets are back',w.email,'Email',`Tickets are back for ${e.name}. No seat is held for them.`,null)})}
+const SIMFANS=[['9820055555','Isha Kapoor','isha@example.com'],['9820066666','Arjun Nair','arjun@example.com'],['9820077777','Tara Menon','tara@example.com'],['9820088888','Vik Bose','vik@example.com'],['9820099999','Leena Das','leena@example.com'],['9820010101','Omar Sheikh','omar@example.com']];
+function simFan(){const t=SIMFANS[(S.simN=(S.simN||0))%SIMFANS.length];S.simN++;return S.fans[t[0]]||(S.fans[t[0]]={phone:t[0],name:t[1],email:t[2],country:'India',consent:false})}
+const sevt=()=>EVT(V.ui.sev&&EVT(V.ui.sev)?V.ui.sev:'e1');
+const SIMFOREIGN=['+447700900123','Oliver Hart','oliver.hart@example.co.uk'];
+A.xFan=k=>{const e=sevt();let f;
+  if(k==='foreign'){f=S.fans[SIMFOREIGN[0]]||(S.fans[SIMFOREIGN[0]]={phone:SIMFOREIGN[0],name:SIMFOREIGN[1],email:SIMFOREIGN[2],country:'United Kingdom',consent:false});if(e.fee.intl!==INTL[2]){toast('Pick the event flagged "Indian artist with buyers abroad" (the Diaspora Night) for a foreign-card fan.',true);return}}else f=simFan();
+  if(evState(e)==='Cancelled'||evState(e)==='Completed'||e.base!=='Published'){toast(e.name+' must be Published or Check-in open for a fan to book.',true);return}
+  if(k==='wl'){if(left(e)>0){toast('The waitlist only exists when the show is sold out. Use Make it sold out first.',true);return}S.waitlist.push({ev:e.id,phone:f.phone,name:f.name,email:f.email,t:S.now,notified:null});toast(f.name+' joined the waitlist');return render()}
+  if(k!=='late'&&left(e)<1){toast('Sold out. Raise the capacity first.',true);return}
+  if(k!=='late'&&salesState(e)!=='open'){toast('Ticket sales are not open for '+e.name+' (window ended or not started).',true);return}
+  if(k==='fill'){let n=0,g=0;while(left(e)>0&&g++<300){const q=Math.min(e.max,left(e)),b=newBooking(simFan(),e,q);setState(b,'Payment pending','Fan tapped Pay','Fan');confirmBooking(b);b.hold=0;n+=q}toast(n+' tickets sold: the show is full');return render()}
+  const q=k==='paid'||k==='foreign'?2:1;if(k!=='late'&&left(e)<q){toast('Only '+left(e)+' seat(s) left. Raise the capacity first.',true);return}
+  const b=newBooking(f,e,q);
+  if(k==='paid'||k==='foreign'){setState(b,'Payment pending','Fan tapped Pay','Fan');confirmBooking(b);b.hold=0;toast(f.name+' bought 2 tickets ('+b.ref+')'+(b.pb.foreign?' on a foreign card: convenience fee '+b.pb.rate+'%':''))}
+  if(k==='held'){toast(f.name+' is holding 1 ticket for 7 minutes ('+b.ref+')')}
+  if(k==='pending'){setState(b,'Payment pending','Fan tapped Pay','Fan');b.slow=true;toast(f.name+' has a payment pending ('+b.ref+'). It blocks the payout until it settles.')}
+  if(k==='late'){b.hold=Date.now()-1;expire(b,'Hold ended');recPayment(b,'late',true);startRefund(b,'late payment','Payment arrived after the booking expired','Automatic');msg('M05','Late payment refunded',f.email,'Email','A late payment is being refunded in full.',b.ref);toast('Late payment from '+f.name+': refund started, no ticket')}
+  render()};
+A.xSettle=()=>{const p=S.bookings.filter(b=>b.state==='Payment pending'),inf=S.bookings.filter(b=>b.inflight&&b.state==='Expired'),r=p.map(settlePending);
+  inf.forEach(b=>{b.inflight=false;const f=FAN(b);recPayment(b,'late',true);startRefund(b,'event cancelled','A payment already in progress landed after the cancel','Automatic',{code:'late',bearer:'Beacon bears the gateway cost (payment after a cancel, R53, R104)'});msg('M10','Event cancelled',f.email,'Email','The event was cancelled; your payment that was in progress is refunded in full. Refunds take 7 to 10 working days.',b.ref);r.push('refund')});
+  toast(r.length?(r.filter(x=>x==='refund').length?'Payment(s) arrived after the event was cancelled or ended: refund started, no ticket':'Pending payments confirmed'):'No payment pending');render()};
+/* ===== STAFF: console shell, door scan, events, event form, bookings, money ===== */
+const stc=s=>({Draft:'k',Published:'b','Check-in open':'g',Completed:'k',Cancelled:'r'})[s]||'k';
+const bc=s=>({Confirmed:'g','Checked in':'k',Held:'y','Payment pending':'y',Expired:'k','Refund started':'r',Refunded:'r'})[s]||'k';
+const SS={};
+function dropFresh(){const e=V.st.screen==='form'&&EVT(V.st.ev);if(e&&e.fresh){S.events=S.events.filter(x=>x!==e)}}
+const sgo=(s,o)=>{if(s!=='form')dropFresh();Object.assign(V.st,{screen:s,pub:null,cancel:false},o||{});render()};
+const buyerVisible=e=>can('pii')||(role()==='Artist'&&ART(e.artist).sharing);
+
+/* Sidebar: allowed items per role (same list as the old top tabs), grouped for display */
+const NAVROLE={Artist:[['events','Events'],['scan','Scan tickets'],['invoices','Invoices'],['profile','Artist profile']],Door:[['scan','Scan tickets']],
+ 'Beacon team':[['events','Events'],['finance','Finance'],['support','Support'],['tax','Tax'],['msgs','Messages'],['artists','Artists'],['settings','Settings'],['audit','Audit log']],
+ 'Beacon admin':[['events','Events'],['finance','Finance'],['support','Support'],['tax','Tax'],['msgs','Messages'],['artists','Artists'],['settings','Settings'],['audit','Audit log']]};
+const navFor=r=>NAVROLE[r];
+const NAVGROUPS=[['Work',['events','scan']],['Money',['finance','invoices','tax']],['Operations',['support','msgs','artists']],['System',['settings','audit']],['Artist',['profile']]];
+const curNav=()=>{const s=V.st.screen;return s==='event'||s==='form'||s==='fee'?'events':s==='scanRun'?'scan':s==='artist'?'artists':s};
+const ICO={events:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',scan:'<path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M4 12h16"/>',finance:'<circle cx="12" cy="12" r="9"/><path d="M9 9.5h4.5a1.8 1.8 0 0 1 0 3.5H10M9 14h5M12 6.5v1.5M12 16v1.5"/>',invoices:'<path d="M6 3h9l4 4v14H6zM14 3v5h5M9 13h7M9 17h7"/>',tax:'<path d="M19 5 5 19"/><circle cx="7.5" cy="7.5" r="2.5"/><circle cx="16.5" cy="16.5" r="2.5"/>',support:'<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3.5"/><path d="M5.6 5.6l3.9 3.9M14.5 14.5l3.9 3.9M18.4 5.6l-3.9 3.9M9.5 14.5l-3.9 3.9"/>',msgs:'<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/>',artists:'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.5 3-6 6.5-6s6.5 2.5 6.5 6M16 4.5a3.5 3.5 0 0 1 0 7M18 14.5c2 .8 3.5 2.7 3.5 5.5"/>',settings:'<path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/>',audit:'<path d="M8 4h8v3H8zM6 5.5H5a1 1 0 0 0-1 1V20a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1V6.5a1 1 0 0 0-1-1h-1M8 12h8M8 16h5"/>',profile:'<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.5-6.5 8-6.5s8 2.5 8 6.5"/>'};
+const svg=d=>`<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">${d}</svg>`;
+const sideCount=id=>id==='finance'?[S.unmatched.filter(u=>u.state==='Unresolved').length,'unresolved unmatched payments']:null;
+const sideMQ=window.matchMedia('(max-width:1099px)');
+function sidebar(){const el=$('#side'),m=me(),r=m&&m.role;
+  const none=!m||r==='No link'||(r==='Artist'&&!V.st.artist&&m.links.filter(l=>l.artist).length>1);
+  el.hidden=none;if(none){el.innerHTML='';return}
+  const col=V.ui.sideCol||sideMQ.matches,nav=navFor(r),cur=curNav();el.className=col?'col':'';
+  el.innerHTML=`<nav aria-label="Console navigation">${NAVGROUPS.map(g=>{const its=nav.filter(n=>g[1].includes(n[0]));if(!its.length)return'';
+   return`<div class="sg" role="group" aria-label="${g[0]}"><div class="gh">${g[0]}</div>${its.map(n=>{const c=sideCount(n[0]),cc=c&&c[0]>0?c:null,lab=n[1]+(cc?': '+cc[0]+' '+cc[1]:'');
+    return`<button class="si" data-a="sGo" data-p="${n[0]}" aria-label="${lab}" title="${lab}"${cur===n[0]?' aria-current="page"':''}>${svg(ICO[n[0]])}<span class="t">${n[1]}</span>${cc?`<span class="cnt" aria-hidden="true">${cc[0]}</span>`:''}</button>`}).join('')}</div>`}).join('')}</nav>
+   <button id="sideTog" data-a="tSide" aria-expanded="${!col}" aria-label="${col?'Expand sidebar':'Collapse sidebar'}" title="${col?'Expand sidebar':'Collapse sidebar'}">${svg(col?'<path d="m11 6 6 6-6 6M5 6l6 6-6 6"/>':'<path d="m13 6-6 6 6 6M19 6l-6 6 6 6"/>')}<span class="t">Collapse</span></button>`}
+A.tSide=()=>{V.ui.sideCol=!V.ui.sideCol;sidebar();const b=$('#sideTog');if(b)b.focus()};
+sideMQ.addEventListener('change',()=>sidebar());
+
+function staffView(){const m=me(),r=m.role,P=PERS[V.persona];
+  if(r==='No link')return`<div class="hdr"><span class="logo">Beacon Console</span><span class="sp1"></span><span>${esc(m.u.name)}</span></div><div class="page c" style="padding:60px"><h1>No access</h1><p class="mut">Your account has no active link to an artist or a Beacon role, so there is nothing to show. Ask Beacon admin.</p>${note('S10.1.4: a sign-in with no usable link sees no console and no data. S10.5.4: when a link is removed while signed in, the next action is refused.')}</div>`;
+  if(r==='Artist'&&!V.st.artist&&m.links.filter(l=>l.artist).length>1)return`<div class="hdr"><span class="logo">Beacon Console</span></div><div class="page"><h1>Choose the artist to work on</h1>${myArtists().map(a=>`<button class="btn" data-a="sArtist" data-p="${a.id}">${esc(a.name)}</button> `).join('')}</div>`;
+  const nav=navFor(r);
+  if(!nav.some(n=>n[0]===V.st.screen)&&!['event','form','scanRun','artist','fee'].includes(V.st.screen))V.st.screen=nav[0][0];
+  const art=r==='Artist'?ART(V.st.artist):null;
+  return`<div class="hdr"><span class="logo">Beacon Console</span>${art?`<span class="chip b">${esc(art.name)}</span>`:''}<span class="sp1"></span><span>${esc(m.u.name)} · <b>${r}</b></span></div>
+  <div class="page" style="max-width:1080px">${(SS[V.st.screen]||SS.events)()}</div>`}
+
+/* ---------- Door / scan ---------- */
+SS.scan=()=>{const m=me(),evs=doorEvents(),by={};evs.forEach(e=>(by[e.artist]=by[e.artist]||[]).push(e));
+  return`<h1>Pick an event to scan</h1><p class="mut">Events of every artist you are linked to. ${m.links.some(l=>l.city)?'A city limit on your link hides events in other cities. ':''}Only events with check-in open can be picked.</p>
+  ${Object.keys(by).map(a=>`<h3>${esc(ART(a).name)}</h3>${by[a].map(e=>{const st=evState(e),ok=st==='Check-in open';return`<div class="card row"><div class="sp1"><div class="b">${esc(e.name)}</div><div class="mut sm">${fdt(e.start)} · ${esc(e.city)}</div></div><span class="chip ${stc(st)}">${st}</span>
+    <button class="btn ${ok?'':'dis'}" ${ok?`data-a="sPick" data-p="${e.id}"`:'disabled'}>${ok?'Scan':'Greyed out'}</button></div>`}).join('')}`).join('')||'<div class="card mut">No events for your links.</div>'}
+  ${note('S07.4.1 / S10.3.3: the Door list is grouped by artist, limited by link and optional city. Use the demo clock in the inspector (Scenarios) to open check-in: it opens 2 hours before the start by default.')}`;
+};
+SS.scanRun=()=>{const e=EVT(V.st.scanEv),r=V.st.res;
+  return`<div class="row"><h1 class="sp1">Scan: ${esc(e.name)}</h1><span class="chip ${stc(evState(e))}">${evState(e)}</span><button class="btn gh" data-a="sGo" data-p="scan">Change event</button></div>
+  <div class="mut sm">${esc(ART(e.artist).name)} · ${fdt(e.start)}</div>
+  <div class="g2"><div><div class="card c" style="background:#111;color:#aaa;height:150px;display:flex;align-items:center;justify-content:center">Camera view (demo: tap a ticket below)</div>
+   ${r?`<div class="res ${r.k==='ok'?'ok':r.k==='no'?'no':'wr'}">${esc(r.t)}${r.d?`<div class="sm" style="font-weight:400;margin-top:6px">${r.d}</div>`:''}${r.switch?`<div style="margin-top:8px"><button class="btn" data-a="sSwitch" data-p="${r.switch}">Switch to it</button></div>`:''}</div>`:'<div class="card c mut">Waiting for a scan</div>'}
+   <div class="row" style="margin-top:8px"><button class="btn gh sm" data-a="sScanBad" data-p="qr">Unreadable QR</button><button class="btn gh sm" data-a="sScanBad" data-p="net">No connection</button><button class="btn sec sm" data-a="sEntry">Entry view</button></div></div>
+  <div><h3>Demo test tickets (tap to scan)</h3><div class="mut sm">Harness only: a Door person sees none of this. Hints are for the tester.</div>${S.bookings.map(b=>{const be=EVT(b.ev),own=scopeEvents().includes(be),same=be.id===e.id;return`<button class="btn gh sm" style="display:block;width:100%;text-align:left;margin:3px 0" data-a="sScan" data-p="${b.ref}">${b.ref} · ${b.state} · ${same?'this event':own?'another event on my list':'outside my scope'}</button>`}).join('')}
+   <button class="btn gh sm" style="display:block;width:100%;text-align:left;margin:3px 0" data-a="sScan" data-p="BL-NOPE00">A QR that is not a Beacon ticket</button></div></div>
+  ${V.st.entry?entryView(e):''}${note('S07.4.3: valid shows buyer full name and Admits N; already used shows reference and first-entry time; other artist, outside city limit or not Confirmed shows "Not valid" with no event or buyer details; one scan admits the whole booking. No manual lookup and no offline scan in release 1.')}`};
+function entryView(e){const rows=S.bookings.filter(b=>b.ev===e.id&&b.state==='Checked in');
+  return`<div class="card"><h3 style="margin-top:0">Entry view: who entered and when</h3><table><tr><th>Reference</th><th>Buyer</th><th>Admits</th><th>First entry</th><th>By</th><th></th></tr>
+  ${rows.map(b=>`<tr><td>${b.ref}</td><td>${can('pii')||(role()==='Artist'&&ART(e.artist).sharing&&b.shared)?esc(S.fans[b.fan].name):'<span class="mut">Hidden</span>'}</td><td>${b.qty}</td><td>${ftm(b.in.t)}</td><td>${esc(b.in.by)}</td><td>${can('undo')?(evState(e)==='Check-in open'?`<button class="btn sm dg" data-a="sUndoAsk" data-p="${b.ref}">Undo</button>`:'<span class="mut sm">Undo closed: event '+evState(e)+'</span>'):'<span class="mut sm">not allowed for your role</span>'}</td></tr>`).join('')||'<tr><td colspan=6 class="mut">Nobody checked in yet.</td></tr>'}</table>
+  ${V.st.undo?`<div class="row" style="margin-top:8px"><input type="text" id="undoWhy" placeholder="Reason (required)" style="max-width:300px"><button class="btn dg" data-a="sUndo">Confirm undo of ${V.st.undo}</button></div>`:''}</div>`}
+A.sPick=p=>{V.st.scanEv=p;V.st.res=null;V.st.entry=false;sgo('scanRun',{scanEv:p,res:null,entry:false})};
+A.sSwitch=p=>{V.st.scanEv=p;V.st.res=null;render()};A.sEntry=()=>{V.st.entry=!V.st.entry;render()};
+A.sScanBad=p=>{V.st.res=p==='qr'?{k:'wr',t:'Cannot read the QR',d:'Try again. There is no manual lookup in release 1.'}:{k:'wr',t:'No connection',d:'Try again when you are back online. There is no offline scan in release 1.'};render()};
+A.sScan=ref=>{const e0=EVT(V.st.scanEv),b=BK(ref);let r;
+  if(!b)r={k:'no',t:'Not valid'};else{const e=EVT(b.ev),st=evState(e);
+    if(!scopeEvents().includes(e))r={k:'no',t:'Not valid'};
+    else if(st==='Cancelled')r={k:'no',t:'This event has been cancelled'};else if(st==='Completed')r={k:'no',t:'This event has ended'};else if(st!=='Check-in open')r={k:'wr',t:'Check-in is not open'};
+    else if(b.state==='Checked in')r={k:'wr',t:'Already used',d:`Reference ${b.ref} · first entry ${ftm(b.in.t)}`};
+    else if(b.state!=='Confirmed')r={k:'no',t:'Not valid'};
+    else if(e.id!==e0.id)r={k:'wr',t:'This ticket is for '+e.name,switch:e.id};
+    else{setState(b,'Checked in','Valid scan at the door',me().u.name);b.in={t:S.now,by:me().u.name};r={k:'ok',t:'Valid · Admits '+b.qty,d:`${esc(S.fans[b.fan].name)} · ${b.ref}`}}}
+  V.st.res=r;render()};
+A.sUndoAsk=p=>{V.st.undo=p;render()};
+A.sUndo=()=>{const why=val('undoWhy');if(!why){toast('A reason is required',true);return}const b=BK(V.st.undo);if(evState(EVT(b.ev))!=='Check-in open'){toast('Undo is refused: the event is '+evState(EVT(b.ev)),true);aud('permission_denied','undo after '+evState(EVT(b.ev)));return}setState(b,'Confirmed','Check-in undone: '+why,me().u.name);b.in=null;aud('Check-in undone',b.ref,'Checked in','Confirmed: '+why);V.st.undo=null;toast('Undone. The booking is Confirmed again.');render()};
+
+/* ---------- Events list ---------- */
+SS.events=()=>{const evs=visibleEvents(),r=role();
+  return`<div class="row"><h1 class="sp1">Events</h1>${can('createEvent')?`${r==='Beacon admin'?`<select id="newArt" style="width:auto">${S.artists.map(a=>`<option value="${a.id}">${esc(a.name)}</option>`).join('')}</select>`:''}<button class="btn" data-a="sNew">Create event</button>`:'<span class="chip k">Read only</span>'}</div>
+  <div class="card"><table><tr><th>Event</th><th>Artist</th><th>City</th><th>Date</th><th>State</th><th>Sold / capacity</th><th>Payout</th><th></th></tr>
+  ${evs.map(e=>`<tr><td><b>${esc(e.name)}</b></td><td>${esc(ART(e.artist).name)}</td><td>${esc(e.city)}</td><td>${e.start?fd(e.start):'<span class="bad">no date</span>'}</td><td><span class="chip ${stc(evState(e))}">${evState(e)}</span></td><td>${sold(e)} / ${e.cap}</td><td class="sm">${payoutStatus(e)}</td><td><button class="btn sm" data-a="sOpen" data-p="${e.id}">Open</button></td></tr>`).join('')||'<tr><td colspan=8 class="mut">No events.</td></tr>'}</table></div>
+  ${note('S10.3.1: an Artist user never sees another artist (switch to Karan to see the wall). Beacon team sees events read only.')}`};
+A.sGo=p=>sgo(p,{entry:false,res:null});A.sArtist=p=>{V.st.artist=p;render()};
+A.sOpen=p=>sgo('event',{ev:p,tab:'details'});A.sTab=p=>{V.st.tab=p;V.st.pub=null;V.st.cancel=false;render()};
+A.sNew=()=>{const aid=role()==='Artist'?V.st.artist:val('newArt'),ac=ART(aid).accounts;const e={id:nid('e'),artist:aid,name:'',desc:'',start:null,end:null,venue:'',addr:'',vstate:'',city:'',lang:'Hindi',run:'',things:'',faqs:[],note:'',base:'Draft',price:null,cap:null,salesFrom:null,salesTo:null,lead:2,thr:50,max:5,vis:'Private',link:'new-'+uid,acc:ac.length===1?ac[0].id:null,accAuto:ac.length===1,fee:mkFee({}),by:me().u.name};
+  e.fresh=true;S.events.push(e);sgo('form',{ev:e.id})};
+
+/* ---------- Event form ---------- */
+const FIELD=(id,l,v,t='text',dis=false,x='')=>`<div ${x}><label class="f">${l}</label><input type="${t}" id="${id}" value="${esc(v??'')}" ${dis?'disabled':''}></div>`;
+const dv=(e,codes)=>`data-for="${codes}"${TC(e.fee.type)&&codes.includes(TC(e.fee.type))?'':' style="display:none"'}`;
+const gel=id=>document.getElementById(id),edi=id=>{const x=gel(id);return !!x&&!x.disabled};
+/* the form's current values (type, rates, opt-ins), read from the screen when dom is true */
+function readFee(e){const f=Object.assign({},e.fee),n=(id,k)=>{if(gel(id))f[k]=num(id)};
+  if(gel('sh-type')){f.type=val('sh-type')||null;f.intl=val('sh-intl')||'Off'}
+  if(gel('ft-model'))f.model=val('ft-model')||null;n('ft-fixedamt','fixedAmt');n('ft-pct','pct');n('ft-fixed','fixed');n('ft-s1','s1');n('ft-s2','s2');n('ft-r1','r1');n('ft-r2','r2');n('ft-opsamt','opsAmt');n('ft-margin','margin');n('ft-share','share');n('ft-afee','artistFee');n('op-cost','prodCost');
+  if(gel('op-ops'))f.ops=val('op-ops');if(gel('op-prod'))f.prod=val('op-prod');if(gel('op-mkt'))f.mkt=val('op-mkt');return f}
+/* live cost panel (R98): projected revenue, platform fee for the show size, GST, services, total cost, effective rate, fan convenience fee */
+function liveHtml(e,dom){const f=dom?readFee(e):e.fee,price=dom?num('f-price'):e.price,cap=dom?num('f-cap'):e.cap,t=f.type,cf=S.conf,head='<h3 style="margin-top:0">What this show costs the artist (live, before saving)</h3>';
+  if(!(price>0)||!(cap>0))return`<div class="card" id="live" style="border-color:var(--bk)">${head}<div class="mut">Enter the ticket price and the capacity to see the figures.</div></div>`;
+  const rev=R2(price*cap),x=t?econ(f,rev):null,opsC=f.opsAmt,prodC=t&&t!==ART_P&&f.prodCost!=null?R2(f.prodCost*(1+(f.margin||0)/100)):null;
+  const chip=(on)=>`<span class="chip ${on?'g':'k'}">${on?'opted in':'not opted in'}</span>`;
+  const row=(a,b,c)=>`<tr><td>${a}</td><td class="r">${b}</td><td>${c||''}</td></tr>`;
+  const svcRows=row('Ops (Beacon ground staff), per event',opsC==null?'Not set':inr(opsC),chip(f.ops))
+    +row('Production at cost plus '+(f.margin??'?')+'%',t===ART_P?'Not for an artist-produced show':!t?'Choose a show type':prodC==null?'Enter the production cost':inr(prodC),t===ART_P?'':chip(f.prod))
+    +row('Content and marketing (menu entry)','Charge not set',chip(f.mkt)+' <span class="mut sm">no charge flow in release 1</span>');
+  let body;
+  if(!t)body=`<div class="mut">Choose a show type to see the platform fee.</div>`;
+  else if(t===BL_P)body=`<table>${row('Projected ticket revenue (capacity × price, ex-GST)',inr(rev),cap+' × '+inr(price))}${row('Platform fee','None','BeaconLive-produced: no platform fee')}${row('Fixed artist fee or guarantee (paid by Beacon after the show)',f.artistFee==null?'Not entered':inr(f.artistFee),'')}${row('Production (Beacon\'s cost)',f.prodCost==null?'Not entered':inr(f.prodCost),'')}${row('Beacon carries any profit or loss: projected result',x.beaconResult==null?'':inr(x.beaconResult),'')}${row('Artist\'s total cost',inr(0),'effective rate 0.00%')}</table>
+     <div class="mut sm" style="margin-top:6px">Opt-in services (charges apply to artist-produced and co-produced shows; here they are Beacon\'s own cost):</div><table>${svcRows}</table>`;
+  else body=`<table>${row('Projected ticket revenue (capacity × price, ex-GST)',inr(rev),cap+' × '+inr(price))}${row(f.model?'Platform fee ('+f.model+')':'Estimate (Tiered, starting values) until Beacon admin chooses a model',inr(x.fee),feeWork(f,rev))}${row('GST '+cf.gstFee+'% on the platform fee',inr(x.feeGst),'')}</table>
+     <div class="mut sm" style="margin-top:6px">Opt-in services, all listed with their charge:</div><table>${svcRows}</table>
+     <table>${row('<b>Artist\'s total cost</b> (fee + GST + opted-in services)','<b>'+inr(x.cost)+'</b>','')}${row('Effective rate (total cost ÷ projected revenue)',R2(x.cost/rev*100)+'%','')}
+     ${t===CO_P?row('Projected profit after fee, services and production',inr(x.profit),f.share==null?'profit share not entered yet':'artist share '+f.share+'% = '+inr(x.artistCut)):''}</table>`;
+  const cv=f.intl===INTL[2]?`${cf.feeRate}% domestic, ${cf.feeIntl}% on foreign cards`:`${cf.feeRate}% of the ticket price`;
+  return`<div class="card" id="live" style="border-color:var(--bk)">${head}${body}<div class="sm" style="margin-top:6px">Convenience fee the fan pays: <b>${cv}</b> (on top of the ticket price, plus GST).</div><div class="mut sm">An estimate: the fee is worked out at settlement on final revenue, and the invoice shows both. It recalculates until publish.</div></div>`}
+function liveUpdate(){const e=EVT(V.st.ev);if(!e||V.st.screen!=='form')return;const l=gel('live');if(l)l.outerHTML=liveHtml(e,true);
+  const m=val('ft-model');document.querySelectorAll('#evform [data-model]').forEach(x=>{x.style.display=m&&x.dataset.model===m&&val('sh-type')!==BL_P?'':'none'});const t=TC(val('sh-type'));document.querySelectorAll('#evform [data-for]').forEach(x=>{x.style.display=t&&x.dataset.for.includes(t)?'':'none'})}
+function showCard(e){const f=e.fee,draft=e.base==='Draft',ed=draft&&can('createEvent'),adm=draft&&can('feeTerms');
+  return`<div class="card"><h3 style="margin-top:0">Show type and international flag ${draft?'':'<span class="chip k">Locked at publish</span>'}</h3>
+   <div class="g2"><div><label class="f">Show type (chosen by whoever creates the event)</label><select id="sh-type" ${ed?'':'disabled'}><option value="">Choose</option>${[ART_P,CO_P,BL_P].map(x=>`<option ${f.type===x?'selected':''}>${x}</option>`).join('')}</select></div>
+    <div><label class="f">International</label><select id="sh-intl" ${ed?'':'disabled'}>${INTL.map(x=>`<option ${f.intl===x?'selected':''}>${x}</option>`).join('')}</select></div></div>
+   <div class="mut sm" style="margin-top:6px">Artist-produced: the artist produces, Beacon is the ticketing platform. Co-produced: Beacon is a partner; fee, services and production come out of the profit first, then the profit is split, and a loss is shared the same way. BeaconLive-produced: Beacon produces and sells, pays the artist a fixed fee, charges no platform fee and carries any loss.</div>
+   <div class="row" style="margin-top:8px"><label><input type="checkbox" id="ft-conf" ${f.confirmed?'checked':''} ${adm?'':'disabled'}> Beacon admin confirms the show type and the international flag</label>${f.confirmed?'<span class="chip g">Confirmed</span>':'<span class="chip y">Not confirmed</span>'}${can('feeTerms')?'':'<span class="mut sm">Only Beacon admin confirms.</span>'}</div></div>`}
+function optCard(e){const f=e.fee,po=payoutOf(e).status==='Not paid',ed=can('optIn')&&po&&e.base!=='Cancelled';
+  return`<div class="card"><h3 style="margin-top:0">Opt-in services ${ed?'':'<span class="chip k">Closed or read only</span>'}</h3>
+   <div class="g3"><label><input type="checkbox" id="op-ops" ${f.ops?'checked':''} ${ed?'':'disabled'}> Ops: Beacon ground staff (${f.opsAmt==null?'charge not set':inr(f.opsAmt)} per event)</label>
+    <div ${dv(e,'CB')}><label><input type="checkbox" id="op-prod" ${f.prod?'checked':''} ${ed?'':'disabled'}> Production at cost plus ${f.margin??'?'}%</label></div>
+    <label><input type="checkbox" id="op-mkt" ${f.mkt?'checked':''} ${ed?'':'disabled'}> Content and marketing (charge not set)</label></div>
+   <div class="g3" style="margin-top:8px" ${dv(e,'CB')}>${FIELD('op-cost','Production cost (₹, before the margin)',f.prodCost,'number',!ed)}</div>
+   <div class="mut sm">An Artist user may tick or untick these, even after the first booking, until the payout is Ready; Beacon admin confirms.</div></div>`}
+function feeCard(e){const f=e.fee,draft=e.base==='Draft',adm=draft&&can('feeTerms'),d=!adm;
+  return`<div class="card"><h3 style="margin-top:0">Fee terms ${can('feeTerms')?'':'<span class="chip k">Read only</span>'} ${draft?'':'<span class="chip k">Locked at publish</span>'} ${f.entered?'<span class="chip g">Entered</span>':'<span class="chip y">Not entered</span>'}</h3>
+   <div class="mut sm" style="margin-bottom:6px">Entered only by Beacon admin. Starting values are those confirmed on 17 Dec 2026 (R101).</div>
+   <div class="g3" ${dv(e,'AC')}><div><label class="f">Platform-fee model</label><select id="ft-model" ${d?'disabled':''}><option value="">Not chosen</option>${MODELS.map(x=>`<option ${f.model===x?'selected':''}>${x}</option>`).join('')}</select></div>${FIELD('ft-fixedamt','Fixed fee (₹ for the event)',f.fixedAmt,'number',d,'data-model="'+FIXEDM+'"'+(f.model===FIXEDM?'':' style="display:none"'))}${FIELD('ft-pct','Fixed percentage (% of ticket revenue, ex-GST)',f.pct,'number',d,'data-model="'+PCTM+'"'+(f.model===PCTM?'':' style="display:none"'))}</div>
+   <div class="mut sm" ${dv(e,'AC')}>Only Beacon admin chooses the model. A BeaconLive-produced show has no model and no platform fee. Until a model is chosen, the cost panel shows a Tiered estimate with the starting values.</div>
+   <div class="g3" style="margin-top:8px" data-model="${TIERED}" ${f.model===TIERED&&f.type&&f.type!==BL_P?'':'style="display:none"'}>${FIELD('ft-fixed','Tiered: fixed platform fee (₹), up to the first step',f.fixed,'number',d)}${FIELD('ft-s1','First step (₹ of revenue)',f.s1,'number',d)}${FIELD('ft-s2','Second step (₹ of revenue)',f.s2,'number',d)}</div>
+   <div class="g3" style="margin-top:8px" data-model="${TIERED}" ${f.model===TIERED&&f.type&&f.type!==BL_P?'':'style="display:none"'}>${FIELD('ft-r1','% on the part between the steps',f.r1,'number',d)}${FIELD('ft-r2','% on the part above the second step',f.r2,'number',d)}<div></div></div>
+   <div class="g3" style="margin-top:8px">${FIELD('ft-opsamt','Ops charge per event (₹)',f.opsAmt,'number',d)}${FIELD('ft-margin','Production margin (%)',f.margin,'number',d,dv(e,'CB'))}${FIELD('ft-share','Artist\'s share of the profit (%)',f.share,'number',d,dv(e,'C'))}</div>
+   <div class="g3" style="margin-top:8px">${FIELD('ft-afee','Fixed artist fee or guarantee (₹)',f.artistFee,'number',d,dv(e,'B'))}</div>
+   <div class="row" style="margin-top:8px"><label><input type="checkbox" id="ft-ent" ${f.entered?'checked':''} ${adm?'':'disabled'}> These Fee terms are entered</label></div></div>`}
+SS.form=()=>{const e=EVT(V.st.ev),lock=hasLock(e),a=ART(e.artist),r=role(),po=payoutOf(e).status==='Not paid',draft=e.base==='Draft';const [sd,stt]=e.start?dtIn(e.start):['',''],[,ett]=e.end?dtIn(e.end):['',''],[fd1,ft1]=e.salesFrom?dtIn(e.salesFrom):['',''],[td1,tt1]=e.salesTo?dtIn(e.salesTo):['',''];
+  const accEd=can('acc')&&po,isA=r==='Artist';
+  return`<div id="evform"><div class="row"><h1 class="sp1">${draft?'Edit draft':'Edit event'}: ${esc(e.name||'(new event)')}</h1><button class="btn gh" data-a="sFormBack">Back</button></div>
+  ${lock?`<div class="lock" style="margin-bottom:8px"><b>Locked.</b> This event has bookings. Date, start time, end time, venue and ticket price are locked for everyone, Beacon admin included (R92). To change them, cancel the event and create a new one. Capacity can still be changed; the fee follows final revenue.</div>`:''}
+  <div class="card"><h3 style="margin-top:0">Event</h3><div class="g2">${FIELD('f-name','Event name',e.name)}${FIELD('f-lang','Language',e.lang)}</div>
+   <label class="f" style="margin-top:8px">Description</label><textarea id="f-desc" rows="2">${esc(e.desc)}</textarea>
+   <div class="g3" style="margin-top:8px">${FIELD('f-date','Date',sd,'date',lock)}${FIELD('f-st','Start time',stt,'time',lock)}${FIELD('f-et','End time',ett,'time',lock)}</div>
+   <div class="g2" style="margin-top:8px">${FIELD('f-venue','Venue name',e.venue,'text',lock)}${FIELD('f-addr','Venue address',e.addr,'text',lock)}</div>
+   <div class="g3" style="margin-top:8px"><div><label class="f">Venue state (tax place of supply)</label><select id="f-vs" ${lock?'disabled':''}><option value="">Choose</option>${['Karnataka','Maharashtra','Delhi','Telangana','Tamil Nadu'].map(s=>`<option ${e.vstate===s?'selected':''}>${s}</option>`).join('')}</select></div>
+    <div><label class="f">City</label><select id="f-city"><option value="">Choose</option>${S.cities.map(c=>`<option ${e.city===c?'selected':''}>${c}</option>`).join('')}</select></div>${FIELD('f-run','Running time',e.run)}</div>
+   <div class="g2" style="margin-top:8px"><div><label class="f">Things to know</label><textarea id="f-things" rows="2">${esc(e.things)}</textarea></div><div><label class="f">"Before you head out" note (optional)</label><textarea id="f-note" rows="2">${esc(e.note)}</textarea></div></div></div>
+  <div class="card"><h3 style="margin-top:0">Ticket type (one per event)</h3><div class="g3">${FIELD('f-price','Price (₹, ex-GST)',e.price,'number',lock)}${FIELD('f-cap','Capacity',e.cap,'number')}${FIELD('f-max','Max tickets per booking',e.max,'number')}</div>
+   <div class="g2" style="margin-top:8px"><div class="g2">${FIELD('f-sfd','Sales start date',fd1,'date')}${FIELD('f-sft','time',ft1,'time')}</div><div class="g2">${FIELD('f-sed','Sales end date',td1,'date')}${FIELD('f-set','time',tt1,'time')}</div></div>
+   <div class="g2" style="margin-top:8px">${FIELD('f-lead','Check-in opens (hours before start)',e.lead,'number')}${FIELD('f-thr','"Only N left" threshold',e.thr,'number')}</div></div>
+  <div class="card"><h3 style="margin-top:0">Payout account</h3><select id="f-acc" ${accEd?'':'disabled'}><option value="">Choose an account</option>${a.accounts.map(c=>`<option value="${c.id}" ${e.acc===c.id?'selected':''}>${esc(c.label)}${isA?'':' · '+(c.verified?'verified':'not verified')}</option>`).join('')}</select>
+   <div class="mut sm">${e.accAuto?'Picked automatically: the artist has one account. ':''}Required before publish. Can be changed until the payout is Ready.${isA?'':' The verified flag is checked only when the payout is marked Paid.'}</div></div>
+  ${showCard(e)}${optCard(e)}${feeCard(e)}${liveHtml(e,false)}
+  <div class="row"><button class="btn" data-a="sSave">Save</button><button class="btn gh" data-a="sFormBack">Cancel</button></div></div>
+  ${note('R97 to R106: the creator picks the show type and the international flag; Beacon admin confirms them and enters the Fee terms (starting values from R101). An event cannot be published until both are done. Fee terms lock at publish; opt-ins stay open until the payout is Ready; capacity may change after sales. Date, time, venue and price keep the R92 lock after the first booking.')}`};
+function applyOpt(e){const f=e.fee,ch=[];
+  [['op-ops','ops','Ops (ground staff)'],['op-prod','prod','Production'],['op-mkt','mkt','Content and marketing']].forEach(([id,k,l])=>{if(edi(id)){const v=gel(id).checked;if(v!==f[k]){f[k]=v;ch.push([v?'Opt-in ticked':'Opt-in unticked',e.name,'',l])}}});
+  if(edi('op-cost')){const v=num('op-cost');if(v!==f.prodCost){ch.push(['Production cost changed',e.name,String(f.prodCost),String(v)]);f.prodCost=v}}return ch}
+function feeChecks(bad){const rng=(id,l,a,b)=>{if(edi(id)){const v=num(id);if(v!=null&&(v<a||v>b))bad.push(l+' must be between '+a+' and '+b)}};
+  rng('ft-fixedamt','Fixed fee',0,1e9);rng('ft-pct','Fixed percentage',0,100);rng('ft-fixed','Tiered fixed fee',0,1e9);rng('ft-s1','First step',0,1e10);rng('ft-s2','Second step',0,1e10);rng('ft-r1','Rate between the steps',0,100);rng('ft-r2','Rate above the second step',0,100);rng('ft-opsamt','Ops charge',0,1e9);rng('ft-margin','Production margin',0,100);rng('ft-share','Profit share',0,100);rng('ft-afee','Artist fee',0,1e10);rng('op-cost','Production cost',0,1e10);
+  if(edi('ft-s1')){const a=num('ft-s1'),b=num('ft-s2');if(a!=null&&b!=null&&b<=a)bad.push('The second step must be above the first')}}
+A.sSave=()=>{const bad=[];const ci=(id,l,min)=>{const v=num(id);if(v!=null&&(!Number.isInteger(v)||v<min))bad.push(l+' must be a whole number of at least '+min)};
+  if(gel('f-cap')){ci('f-cap','Capacity',1);ci('f-max','Max tickets per booking',1);ci('f-lead','Check-in lead time',0);ci('f-thr','"Only N left" threshold',0)}
+  if(edi('f-price')){const p=num('f-price');if(p!=null&&p<0)bad.push('Price cannot be negative')}
+  feeChecks(bad);
+  const e=EVT(V.st.ev);
+  if(edi('ft-ent')&&val('ft-ent')){const fx=readFee(e),m=feeMissing(fx);if(m.length)bad.push('Fee terms are not complete: '+m.join(', '))}
+  if(edi('ft-conf')&&val('ft-conf')&&!val('sh-type'))bad.push('Choose the show type before confirming it');
+  if(bad.length){toast(bad.join('; '),true);return}
+  const lock=hasLock(e),old=JSON.stringify([e.name,e.cap,e.price]),snap=JSON.parse(JSON.stringify(e));
+  e.name=val('f-name');e.lang=val('f-lang');e.desc=val('f-desc');e.city=val('f-city');e.run=val('f-run');e.things=val('f-things');e.note=val('f-note');e.max=num('f-max')||5;e.lead=num('f-lead')??2;e.thr=num('f-thr')??50;
+  const cap=num('f-cap');if(cap!=null&&cap<1){toast('Capacity must be at least 1',true);return}if(cap!=null&&cap<seatsTaken(e)){toast('Capacity cannot be below the seats already taken ('+seatsTaken(e)+').',true);return}
+  const wasSold=cap!=null&&left(e)===0&&cap>e.cap,capOld=e.cap;e.cap=cap;
+  if(!lock){e.start=fromIn(val('f-date'),val('f-st'));e.end=fromIn(val('f-date'),val('f-et'));e.venue=val('f-venue');e.addr=val('f-addr');e.vstate=val('f-vs');e.price=num('f-price')}
+  e.salesFrom=fromIn(val('f-sfd'),val('f-sft'));e.salesTo=fromIn(val('f-sed'),val('f-set'));
+  const accOld=e.acc;if(edi('f-acc'))e.acc=val('f-acc')||null;
+  const f=e.fee,au=[];
+  if(edi('sh-type')){const t=val('sh-type')||null,i=val('sh-intl')||'Off';if(t!==f.type||i!==f.intl){if(f.confirmed){f.confirmed=false;au.push(['Show type and flag confirmation cleared',e.name,'','changed after confirmation'])}au.push(['Show type and international flag chosen',e.name,(f.type||'none')+' / '+f.intl,(t||'none')+' / '+i]);f.type=t;f.intl=i}}
+  const fb=JSON.stringify([f.model,f.fixedAmt,f.pct,f.fixed,f.s1,f.s2,f.r1,f.r2,f.opsAmt,f.margin,f.share,f.artistFee]);
+  if(edi('ft-model'))f.model=val('ft-model')||null;
+  [['ft-fixedamt','fixedAmt'],['ft-pct','pct'],['ft-fixed','fixed'],['ft-s1','s1'],['ft-s2','s2'],['ft-r1','r1'],['ft-r2','r2'],['ft-opsamt','opsAmt'],['ft-margin','margin'],['ft-share','share'],['ft-afee','artistFee']].forEach(([id,k])=>{if(edi(id))f[k]=num(id)});
+  const fa=JSON.stringify([f.model,f.fixedAmt,f.pct,f.fixed,f.s1,f.s2,f.r1,f.r2,f.opsAmt,f.margin,f.share,f.artistFee]);if(fa!==fb)au.push(['Fee terms changed',e.name,fb,fa]);
+  if(edi('ft-conf')){const w=val('ft-conf')&&!!f.type;if(w!==f.confirmed){f.confirmed=w;au.push([w?'Show type and international flag confirmed':'Confirmation withdrawn',e.name,'',(f.type||'none')+' / '+f.intl])}}
+  if(edi('ft-ent')){const w=val('ft-ent');if(w!==f.entered){f.entered=w;au.push([w?'Fee terms entered':'Fee terms withdrawn',e.name,'',fa])}}
+  applyOpt(e).forEach(x=>au.push(x));
+  if(e.base!=='Draft'){const m=publishChecks(e);if(m.length){Object.assign(e,snap);toast('Not saved. A published event must stay complete: '+m.join('; '),true);return}}
+  if(e.fresh)aud('Event created (Draft)',e.name,'',ART(e.artist).name);delete e.fresh;au.forEach(x=>aud(...x));if(e.acc!==accOld)aud('Payout account chosen',e.name,accOld||'none',e.acc||'none');
+  aud('Event edited',e.name,old,JSON.stringify([e.name,e.cap,e.price]));if(cap!==capOld&&hasLock(e))aud('Capacity changed after sales',e.name,capOld,cap);if(wasSold)notifyWL(e);
+  if(S.artistInv.some(i=>i.ev===e.id))raiseArtistInv(e,true);toast('Saved');sgo('event',{ev:e.id,tab:'details'})};
+
+/* ---------- Event detail ---------- */
+SS.event=()=>{const e=EVT(V.st.ev),st=evState(e),tab=V.st.tab||'details',lock=hasLock(e),r=role();
+  const tabs=[['details','Details'],['bookings','Bookings'],['money','Sales and money'],['checkin','Check-in']];
+  return`<div class="row"><h1 class="sp1">${esc(e.name||'(new event)')}</h1><span class="chip ${stc(st)}">${st}</span><button class="btn gh" data-a="sGo" data-p="events">All events</button></div>
+  <div class="mut sm">${esc(ART(e.artist).name)} · ${e.start?fdt(e.start):'no date'} · ${esc(e.city||'no city')} · link beaconlive.in/e/${esc(e.link)}</div>
+  <div class="row" style="margin:8px 0">${tabs.map(t=>`<button class="btn ${tab===t[0]?'':'sec'} sm" data-a="sTab" data-p="${t[0]}">${t[1]}</button>`).join('')}</div>${(ET[tab])(e,st,lock,r)}`};
+const ET={};
+ET.details=(e,st,lock,r)=>{const canE=can('createEvent')&&['Draft','Published','Check-in open'].includes(st);const pub=V.st.pub,f=e.fee,po=payoutOf(e).status==='Not paid';
+  const btn=(act,lbl,cls,okc,why)=>okc?`<button class="btn ${cls}" data-a="${act}">${lbl}</button>`:`<button class="btn denied" data-a="sDeny" data-p="${why}">${lbl}</button>`;
+  const acc=ART(e.artist).accounts.find(a=>a.id===e.acc),isA=r==='Artist',accEd=can('acc')&&po&&st!=='Cancelled',optEd=can('optIn')&&po&&st!=='Cancelled';
+  return`${lock&&['Published','Check-in open'].includes(st)?`<div class="lock"><b>Locked:</b> date, time, venue and ticket price are locked: this event has bookings. Way out: Cancel and create a new event. Rescheduling is Release 2.</div>`:''}
+  <div class="row" style="margin:8px 0">${st==='Completed'||st==='Cancelled'?`<span class="mut">Completed and Cancelled are final. No edits${st==='Completed'?', except the opt-in services and the payout account until the payout is Ready':''}.</span>`:`
+   ${btn('sEdit','Edit','sec',canE,'only an Artist user or Beacon admin can edit an event')}
+   ${st==='Draft'?btn('sPublish','Publish','',can('createEvent'),'only an Artist user or Beacon admin can publish'):''}
+   ${st==='Published'?btn('sUnpublish','Unpublish','gh',can('createEvent'),'only an Artist user or Beacon admin can unpublish'):''}
+   ${btn('sCancelAsk','Cancel event','dg',can('createEvent'),'Beacon team and Door cannot cancel an event')}`}</div>
+  ${pub?`<div class="card" style="border-color:var(--bad)"><b class="bad">Publish refused. Fix these first:</b><ul>${pub.map(x=>`<li>${esc(x)}</li>`).join('')}</ul></div>`:''}
+  ${V.st.cancel?cancelBox(e):''}
+  <div class="g2"><div class="card"><h3 style="margin-top:0">Details</h3><div class="sm">${esc(e.desc)||'<span class="mut">No description</span>'}</div><table><tr><td>Venue</td><td>${esc(e.venue)||'—'}, ${esc(e.addr)}</td></tr><tr><td>Venue state</td><td>${esc(e.vstate)||'—'}</td></tr>
+    <tr><td>Ticket</td><td>${inr(e.price)} · capacity ${e.cap??'—'} · max ${e.max} per booking</td></tr><tr><td>Sales window</td><td>${e.salesFrom?fdt(e.salesFrom)+' to '+fdt(e.salesTo):'not set'}</td></tr>
+    <tr><td>Check-in</td><td>opens ${e.lead} hours before start</td></tr><tr><td>Visibility</td><td>${e.vis} link</td></tr><tr><td>Payout account</td><td>${acc?esc(acc.label)+(isA?'':acc.verified?' (verified)':' (not verified)'):'<span class="bad">not chosen</span>'}${e.accAuto?' <span class="mut sm">(picked automatically)</span>':''}</td></tr></table>
+    ${accEd?`<div class="row" style="margin-top:8px"><select id="acc-sel" style="width:auto"><option value="">Choose an account</option>${ART(e.artist).accounts.map(c=>`<option value="${c.id}" ${e.acc===c.id?'selected':''}>${esc(c.label)}${isA?'':' · '+(c.verified?'verified':'not verified')}</option>`).join('')}</select><button class="btn sm" data-a="sAcc">Change account</button><span class="mut sm">Allowed until the payout is Ready.</span></div>`:''}</div>
+  <div class="card"><h3 style="margin-top:0">Show type and Fee terms ${f.entered?'':'<span class="chip y">Not entered</span>'}</h3><table><tr><td>Show type</td><td>${f.type||'<span class="bad">Not set</span>'} ${f.confirmed?'<span class="chip g">confirmed</span>':'<span class="chip y">not confirmed</span>'}</td></tr><tr><td>International</td><td>${f.intl}</td></tr>
+   ${f.type===BL_P?`<tr><td>Platform fee</td><td>None (BeaconLive-produced)</td></tr><tr><td>Fixed artist fee</td><td>${inr(f.artistFee)}</td></tr>`:f.type?`<tr><td>Platform-fee model</td><td>${f.model||'<span class="bad">Not chosen</span>'}</td></tr><tr><td>Platform fee</td><td>${f.model===FIXEDM?'fixed fee '+inr(f.fixedAmt):f.model===PCTM?(f.pct==null?'percentage Not set':f.pct+'% of ticket revenue (ex-GST)'):f.model?'fixed '+inr(f.fixed)+' up to '+inr(f.s1)+'; '+f.r1+'% to '+inr(f.s2)+'; '+f.r2+'% above (marginal)':'Not set (the form shows the Tiered estimate)'}, plus GST ${S.conf.gstFee}%</td></tr>`:''}
+   ${f.type===CO_P?`<tr><td>Artist's share of the profit</td><td>${f.share==null?'Not entered':f.share+'%'}</td></tr>`:''}<tr><td>Ops charge</td><td>${inr(f.opsAmt)} per event</td></tr>${f.type&&f.type!==ART_P?`<tr><td>Production margin</td><td>${f.margin}%</td></tr>`:''}</table>
+   <div class="mut sm">${can('feeTerms')?'':'Entered only by Beacon admin. '}${st==='Draft'?'':'Locked at publish.'}</div></div></div>
+  ${st!=='Cancelled'?`<div class="card"><h3 style="margin-top:0">Opt-in services</h3><div class="row"><label><input type="checkbox" id="op-ops" ${f.ops?'checked':''} ${optEd?'':'disabled'}> Ops (${inr(f.opsAmt)})</label>${f.type&&f.type!==ART_P?`<label><input type="checkbox" id="op-prod" ${f.prod?'checked':''} ${optEd?'':'disabled'}> Production, cost plus ${f.margin}%</label><div style="width:200px"><input type="number" id="op-cost" placeholder="Production cost (₹)" value="${f.prodCost??''}" ${optEd?'':'disabled'}></div>`:''}<label><input type="checkbox" id="op-mkt" ${f.mkt?'checked':''} ${optEd?'':'disabled'}> Content and marketing (charge not set)</label>${optEd?'<button class="btn sm" data-a="sOpt">Save opt-ins</button>':'<span class="mut sm">'+(can('optIn')?'Closed: the payout is Ready or Paid.':'Read only for your role.')+'</span>'}</div><div class="mut sm">An Artist user may tick or untick, also after the first booking, until the payout is Ready. Beacon admin confirms.</div></div>`:''}
+  ${['Published','Check-in open'].includes(st)&&can('createEvent')?`<div class="card"><h3 style="margin-top:0">Change capacity</h3><div class="row"><input type="number" id="capN" value="${e.cap}" style="width:120px"><button class="btn sm" data-a="sCap">Save capacity</button><span class="mut sm">Seats taken: ${seatsTaken(e)}. Allowed after sales: the estimate recalculates and the fee follows final revenue. Raising a sold-out event tells the waitlist.</span></div></div>`:''}
+  ${note('S07.2: Draft → Published (publish checks) → Check-in open (automatic) → Completed (automatic). Unpublish only from Published and only with no live or sold booking (R4). Cancel with sales is Beacon admin only (R46); an Artist user who may cancel sees only S1 and S2 (R104).')}`};
+function cancelBox(e){const bs=S.bookings.filter(b=>b.ev===e.id&&LIVE.includes(b.state)),n=bs.length,sales=n>0,ok=!sales||can('cancelSales'),open=S.bookings.filter(b=>b.ev===e.id&&['Held','Payment pending'].includes(b.state)).length;
+  if(!ok)return`<div class="card" style="border-color:var(--bad)"><h3 style="margin-top:0" class="bad">Cancel this event</h3><p>Sales have begun (${n} paid booking(s)). <b>Only Beacon admin can cancel an event with sales.</b></p><button class="btn denied" data-a="sDeny" data-p="cancelling an event with sales is Beacon admin only (R46)">Cancel event</button></div>`;
+  const codes=can('noFault')?Object.keys(REASONS):['S1','S2'],cr=codes.includes(V.st.cr)?V.st.cr:'',nf=noFault(cr),isA=role()==='Artist',t=e.fee.type;
+  const tbl=cr&&n?`<table><tr><th>Booking</th><th class="r">Ticket price</th>${isA?'':'<th class="r">Convenience fee</th><th class="r">GST on fee</th>'}<th class="r">Refund</th>${isA||!nf?'':'<th class="r">Fee kept</th>'}</tr>${bs.map(b=>{const o=refundOf(b,cr);return`<tr><td>${b.ref}</td><td class="r">${inr(b.pb.ticket)}</td>${isA?'':`<td class="r">${inr(o.feeBack)}</td><td class="r">${inr(o.gstBack)}</td>`}<td class="r"><b>${inr(o.amount)}</b></td>${isA||!nf?'':`<td class="r">${inr(R2(b.pb.fee+b.pb.gst))}</td>`}</tr>`}).join('')}<tr><th>Total refund</th><th></th>${isA?'':'<th></th><th></th>'}<th class="r">${inr(R2(bs.reduce((a,b)=>a+refundOf(b,cr).amount,0)))}</th>${isA||!nf?'':'<th></th>'}</tr></table>`:'';
+  return`<div class="card" style="border-color:var(--bad)"><h3 style="margin-top:0" class="bad">Cancel this event</h3>
+   <p>${n} paid booking(s) will be refunded as the reason says. ${open} Held or Payment pending booking(s) end at once, so no payment can arrive after the cancel. This cannot be undone and the event is never reopened.</p>
+   <div class="g2"><div><label class="f">Reason (required)${isA?' · you may choose only S1 or S2':''}</label><select id="c-reason"><option value="">Choose a reason</option>${codes.map(c=>`<option value="${c}" ${cr===c?'selected':''}>${c} · ${REASONS[c][0]}${REASONS[c][1]?' (no fault)':''}</option>`).join('')}</select></div>
+    ${cr==='S5'?`<div><label class="f">Venue booked by (required)</label><select id="c-vb"><option value="">Choose</option>${['Beacon','Artist'].map(x=>`<option ${V.st.cvb===x?'selected':''}>${x}</option>`).join('')}</select></div>`:''}
+    ${nf?`<div><label class="f">Recorded reason for the no-fault flag (required, Beacon admin only)</label><input type="text" id="c-nfwhy" value="${esc(V.st.cnf||'')}" placeholder="e.g. Cyclone warning, city order dated…"></div>`:''}</div>
+   <label class="f" style="margin-top:8px">Note (optional)</label><input type="text" id="cWhy" value="${esc(V.st.cnote||'')}" placeholder="Anything the team should know">
+   ${cr?`<h3>What each buyer gets back${nf?' (no fault: ticket price only, the convenience fee is kept)':' (full: ticket price, convenience fee and the GST on the fee)'}</h3>${tbl||'<div class="mut">No paid bookings, so no refund.</div>'}
+    ${isA?'':`<div class="sm"><b>Who bears the cost (${t||'show type not set'}):</b> ${esc(bearer(t,cr,V.st.cvb))}.</div>`}<div class="sm mut">${cr==='S6'?'BeaconLive cause: no platform fee and no ops charge.':'The platform fee and the ops charge apply on a cancelled event, worked out on what was sold.'} Refunds take 7 to 10 working days; each buyer is told by M10.</div>`:'<div class="mut sm">Choose a reason to see the refund each buyer gets.</div>'}
+   <div class="row" style="margin-top:8px"><button class="btn dg" data-a="sCancel">Confirm cancel</button><button class="btn gh" data-a="sCancelNo">Keep the event</button></div></div>`}
+A.sDeny=p=>deny(p);A.sEdit=()=>sgo('form',{ev:V.st.ev});
+A.sCancelAsk=()=>{Object.assign(V.st,{cancel:true,cr:'',cvb:'',cnf:'',cnote:''});render()};A.sCancelNo=()=>{V.st.cancel=false;render()};
+A.sCancel=()=>{const e=EVT(V.st.ev),c=val('c-reason');V.st.cnote=val('cWhy');
+  if(e.base==='Cancelled'||evState(e)==='Cancelled'){toast('Refused: this event is already cancelled.',true);aud('permission_denied','double cancel of '+e.name);V.st.cancel=false;return render()}
+  if(!c||!REASONS[c]){toast('Choose a reason',true);return}
+  if(noFault(c)&&!can('noFault')){return deny('only Beacon admin can mark a cancel no fault (R104)')}
+  if(!can('noFault')&&!['S1','S2'].includes(c)){return deny('an Artist user may choose only S1 or S2 (R104)')}
+  const o={code:c,note:V.st.cnote,nf:noFault(c)};
+  if(noFault(c)){o.nfWhy=val('c-nfwhy');if(!o.nfWhy){toast('Record the reason for the no-fault flag',true);return}}
+  if(c==='S5'){o.venueBy=val('c-vb');if(!o.venueBy){toast('Say who booked the venue (Beacon or the artist)',true);return}}
+  const n=cancelEvent(e,o);V.st.cancel=false;toast(`Event cancelled (${c}). ${n} refund(s) started and every buyer told (M10).`);render()};
+A.sPublish=()=>{const e=EVT(V.st.ev),m=publishChecks(e);if(m.length){V.st.pub=m;aud('Publish refused',e.name,'Draft',m.length+' issue(s)');return render()}e.base='Published';aud('Event published',e.name,'Draft','Published; Fee terms locked');toast('Published. The link now works. Fee terms are locked.');render()};
+A.sUnpublish=()=>{const e=EVT(V.st.ev);if(hasLock(e)){toast('Unpublish refused: the event has a Confirmed, Checked in, Held or Payment pending booking. Use Cancel instead.',true);return}e.base='Draft';aud('Event unpublished',e.name,'Published','Draft');toast('Back to Draft. The link shows "This event isn\'t available". Fee terms are open again until the next publish.');render()};
+A.sCap=()=>{const e=EVT(V.st.ev),c=num('capN');if(!(c>=1)||!Number.isInteger(c)){toast('Capacity must be a whole number of at least 1',true);return}if(c<seatsTaken(e)){toast('Minimum capacity is '+seatsTaken(e),true);return}const was=left(e)===0&&c>e.cap;aud('Capacity changed'+(hasLock(e)?' after sales':''),e.name,e.cap,c);e.cap=c;if(was){notifyWL(e)}toast('Capacity saved'+(was?'. Waitlist told (M13).':''));render()};
+A.sOpt=()=>{const e=EVT(V.st.ev),bad=[];feeChecks(bad);if(!can('optIn')||payoutOf(e).status!=='Not paid'||e.base==='Cancelled'){return deny('opt-ins are closed (payout Ready or Paid) or not allowed for your role')}
+  if(bad.length){toast(bad.join('; '),true);return}const ch=applyOpt(e);ch.forEach(x=>aud(...x));if(S.artistInv.some(i=>i.ev===e.id))raiseArtistInv(e,true);toast(ch.length?'Opt-ins saved ('+ch.length+' change(s)). Beacon admin confirms.':'No change');render()};
+A.sAcc=()=>{const e=EVT(V.st.ev);if(!can('acc')||payoutOf(e).status!=='Not paid')return deny('the payout account can no longer be changed (payout Ready or Paid)');const v=val('acc-sel');if(!v){toast('Choose an account',true);return}const o=e.acc;e.acc=v;e.accAuto=false;aud('Payout account chosen',e.name,o||'none',v);toast('Payout account changed');render()};
+
+/* ---------- Event tabs ---------- */
+ET.bookings=(e)=>{const rows=S.bookings.filter(b=>b.ev===e.id),vis=b=>can('pii')||(role()==='Artist'&&ART(e.artist).sharing&&b.shared),anyHidden=rows.some(b=>!vis(b));
+  return`<div class="mut sm" style="margin-bottom:6px">Waitlist: ${S.waitlist.filter(w=>w.ev===e.id).length} waiting (count only)</div><div class="card"><table><tr><th>Reference</th><th>Buyer</th><th>Tickets</th><th>Amount</th><th>State</th></tr>
+  ${rows.map(b=>{const f=S.fans[b.fan];return`<tr><td>${b.ref}</td><td>${vis(b)?`${esc(f.name)}<div class="mut sm">${esc(f.email)} · ${esc(f.phone)}</div>`:'<span class="mut">Hidden</span>'}</td><td>${b.qty}</td><td>${inr(b.pb.total)}</td><td><span class="chip ${bc(b.state)}">${b.state}</span></td></tr>`}).join('')||'<tr><td colspan=5 class="mut">No bookings.</td></tr>'}</table></div>
+  ${anyHidden?'<div class="lock">Buyer name, email and phone are hidden: data sharing is off for this artist, or the booking was made while it was off (R22). Beacon admin switches it on in Artists. Door never sees buyer data.</div>':''}${note('S07.3.1-3.2: Beacon admin and Beacon team see buyer details. An Artist user sees them only when sharing is on for that artist (off by default, E10). Test: log in as Beacon admin, switch sharing on for Zakir Khan Live, come back as Meera.')}`};
+const mrow=(l,a,m)=>`<tr><td>${l}</td><td class="r">${a==null?'Not set':(m?'− ':'')+inr(a)}</td></tr>`;
+function payoutTable(e,staff){const c=calc(e),x=c.x,f=e.fee,t=f.type,ps=payoutStatus(e);
+  if(!x||!c.set)return`<div class="lock">Fee terms are not entered and confirmed, so no figure is shown.</div>`;
+  let rows='';
+  if(staff)rows+=`<tr><td>Total the fan paid (ticket + convenience fee + GST on both)</td><td class="r">${inr(c.collected)}</td></tr>${mrow('Convenience fee',c.convFee,1)}${mrow('All GST collected (on the fee; ticket GST is not decided, so nil)',c.convGst,1)}<tr><td><b>= Ticket revenue (ex-GST)</b></td><td class="r"><b>${inr(R2(c.collected-c.convFee-c.convGst))}</b></td></tr>`;
+  else rows+=`<tr><td>Ticket revenue (ex-GST)</td><td class="r">${inr(x.rev)}</td></tr>`;
+  if(t===BL_P)rows+=`<tr><td>Fixed artist fee (BeaconLive-produced: no platform fee, Beacon carries any loss)</td><td class="r">${inr(f.artistFee)}</td></tr>`;
+  else{rows+=mrow('Platform fee, '+feeName(f)+' model, on '+inr(x.rev)+' ('+feeWork(f,x.rev)+')',x.fee,1)+(x.ops?mrow('Opt-in: ops charge',x.ops,1):'')+(x.prod?mrow('Opt-in: production at cost plus '+f.margin+'%',x.prod,1):'')+(f.mkt?'<tr><td>Opt-in: content and marketing</td><td class="r">charge not set</td></tr>':'');
+    if(t===CO_P)rows+=`<tr><td><b>= Profit (a loss if negative)</b></td><td class="r"><b>${inr(x.profit)}</b></td></tr><tr><td>Partnership split: artist ${f.share==null?'share not entered':f.share+'%'}</td><td class="r">${x.artistCut==null?'Not set':inr(x.artistCut)}</td></tr><tr><td>Partnership split: Beacon ${f.share==null?'':(100-f.share)+'%'}</td><td class="r">${x.beaconCut==null?'Not set':inr(x.beaconCut)}</td></tr>`;
+    else rows+=`<tr><td><b>= Left after fee and services</b></td><td class="r"><b>${inr(x.net)}</b></td></tr>`}
+  return`<table>${rows}<tr><th>Artist payout</th><th class="r">${ps==='No payout (event cancelled)'?'No payout':inr(x.payout)}</th></tr></table>
+   ${x.owes>0?`<div class="lock" style="margin-top:6px"><b>Nothing payable.</b> ${t===ART_P?'The show earned less than the platform fee and the services':'The show made a loss'}: the artist owes Beacon <b>${inr(x.owes)}</b>${t===CO_P?' (the artist\'s share of the loss)':''}, a line on the Beacon invoice. Status: ${ps}.</div>`:''}
+   <div class="mut sm" style="margin-top:4px">GST on the platform fee (${inr(x.feeGst)}) is a line on the Beacon invoice, not netted here (treatment open with the tax adviser).${t===BL_P?' Beacon\'s own result on this show: '+inr(x.beaconResult)+'.':''}</div>`}
+function cancelBlock(e){const ce=cancelEcon(e),c=e.cancel;if(!ce)return'';
+  return`<div class="card" style="border-color:var(--bad)"><h3 style="margin-top:0">Cancelled: ${c.code} · ${REASONS[c.code][0]}${c.nf?' (no fault: '+esc(c.nfWhy)+')':''}${c.venueBy?' · venue booked by '+c.venueBy:''}</h3><div class="sm">Show type: ${e.fee.type} · International: ${e.fee.intl}</div>
+   <div class="sm"><b>Payout: No payout (event cancelled).</b> Who bears the cost: ${esc(bearer(e.fee.type,c.code,c.venueBy))}.</div>
+   ${ce.lines.length?`<table>${ce.lines.map(l=>`<tr><td>${esc(l[0])}</td><td class="r">${inr(l[1])}</td></tr>`).join('')}<tr><th>${ce.split?'Artist\'s share of the loss':'Owed by the artist'}</th><th class="r">${ce.owed==null?'Not set':inr(ce.owed)}</th></tr></table>`:''}<div class="mut sm">${esc(ce.note)}</div></div>`}
+ET.money=(e)=>{const c=calc(e),r=role(),isA=r==='Artist',ps=payoutStatus(e),pay=S.payments.filter(p=>BK(p.ref)&&BK(p.ref).ev===e.id&&p.result==='confirmed'),gw=R2(pay.reduce((a,p)=>a+p.charge,0)),gg=R2(pay.reduce((a,p)=>a+p.gst,0));
+  const ref=R2(S.refunds.filter(x=>x.ev===e.id&&!x.manual).reduce((a,x)=>a+x.amount,0)),ai=S.artistInv.find(i=>i.ev===e.id),canc=e.base==='Cancelled';
+  const inv=ai?`<b>${ai.no}</b> · issued by BeaconLive · ${fd(ai.t)}${ai.cancelled?' · cancelled event':''}<table>${ai.lines.map(l=>`<tr><td>${esc(l[0])}</td><td class="r">${l[1]==null?'Not set':inr(l[1])}</td></tr>`).join('')}</table>
+     ${ai.split?`<div class="sm"><b>Profit split statement:</b> profit ${inr(ai.split.profit)} · artist ${ai.split.share==null?'share not entered':ai.split.share+'% = '+inr(ai.split.artistCut)} · Beacon ${ai.split.beaconCut==null?'':inr(ai.split.beaconCut)}</div>`:''}
+     <div class="sm" style="margin-top:4px">Estimate at creation: revenue ${inr(ai.estRev)}, platform fee ${inr(ai.estFee)}. Final: revenue ${inr(ai.finalRev)}, platform fee ${inr(ai.finalFee)}. Only the final figure is payable.</div>
+     <div class="sm"><b>${ai.owed>0?'Payable by the artist: '+inr(ai.owed):'Payable by the artist: nothing (netted against the payout)'}</b></div><div class="mut sm">${esc(ai.note||'')} GST on the fee, numbering and GSTIN are open with the tax adviser.</div>`
+    :e.fee.type===BL_P?'<span class="mut">None: a BeaconLive-produced show has no Beacon invoice to the artist.</span>':canc&&!ai&&e.cancel.code==='S6'?'<span class="mut">None: BeaconLive cause, nothing is invoiced to the artist.</span>':'<span class="mut">Not raised yet. It is raised after the event is Completed or Cancelled, from the Fee terms.</span>';
+  return`<div class="g3"><div class="card"><div class="mut sm">Tickets sold</div><div class="big">${sold(e)}</div></div><div class="card"><div class="mut sm">${isA?'Ticket revenue (ex-GST)':'Collected from fans'}</div><div class="big">${isA?inr(c.rev):inr(c.collected)}</div></div><div class="card"><div class="mut sm">Payout status</div><div class="big" style="font-size:16px">${ps}</div></div></div>
+  ${canc?cancelBlock(e):''}
+  <div class="g2">${isA?'':`<div class="card"><h3 style="margin-top:0">Beacon's income and cost</h3><table><tr><td>Convenience fee</td><td class="r">${inr(c.convFee)}</td></tr><tr><td>GST on convenience fee</td><td class="r">${inr(c.convGst)}</td></tr>
+   <tr><td>Gateway charge (paid out of the convenience fee, never an artist line)</td><td class="r">${inr(gw)}</td></tr><tr><td>GST on gateway charge</td><td class="r">${inr(gg)}</td></tr><tr><td>Refunds</td><td class="r">${inr(ref)}</td></tr></table></div>`}
+  ${canc?'':`<div class="card"><h3 style="margin-top:0">Artist calculation${evState(e)==='Completed'?'':' (so far)'}</h3>${payoutTable(e,!isA)}<div class="mut sm">${isA?'':'The convenience fee is Beacon\'s margin, not part of the artist\'s revenue. '}Ticket GST rate is not decided. Money is never combined across events or artists.</div></div>`}</div>
+  <div class="card"><h3 style="margin-top:0">Beacon invoice to the artist</h3>${inv}</div>
+  ${note('S07.3.3 / R98 to R102: payout = '+(isA?'ticket revenue (ex-GST)':'total the fan paid minus the convenience fee, minus all GST collected')+', minus the platform fee, minus opt-in services, minus the partnership split; BeaconLive-produced = the fixed artist fee. The console works it out; nobody types it. A zero payout reads "No payout (nothing payable)" and the artist owes the balance on the Beacon invoice. Beacon\'s own income and cost figures are for Beacon roles only (R99, R102).')}`};
+ET.checkin=(e)=>{const rows=S.bookings.filter(b=>b.ev===e.id&&LIVE.includes(b.state)),inn=rows.filter(b=>b.state==='Checked in').reduce((a,b)=>a+b.qty,0),all=rows.reduce((a,b)=>a+b.qty,0);
+  return`<div class="card"><div class="big">${inn} of ${all} tickets checked in</div>${entryView(e)}</div>${note('S07.3.5 / S07.5.1: who entered and when; undo is Artist user or Beacon admin, with a reason, and is recorded. Door and Beacon team cannot undo.')}`};
+
+A.sFormBack=()=>{const e=EVT(V.st.ev);if(e.fresh){S.events=S.events.filter(x=>x!==e);toast('Nothing saved. The new event was discarded.');sgo('events')}else sgo('event',{ev:e.id,tab:'details'})};
+SS.profile=()=>{V.st.aid=V.st.artist;return SS.artist()};
+/* ===== FINANCE, SUPPORT, TAX, MESSAGES, ARTISTS, SETTINGS, AUDIT, ARTIST INVOICES ===== */
+/* ---------- Finance: reconciliation, refunds, unmatched payments, payout ---------- */
+SS.finance=()=>{const fe=V.st.fev?EVT(V.st.fev):null;
+  return`<h1>Finance</h1><div class="card"><table><tr><th>Event</th><th>State</th><th>Collected</th><th>Refunds open</th><th>Unmatched</th><th>Payout</th><th></th></tr>
+  ${S.events.map(e=>{const c=calc(e);return`<tr><td>${esc(e.name||'(new)')}</td><td><span class="chip ${stc(evState(e))}">${evState(e)}</span></td><td>${inr(c.collected)}</td><td>${S.refunds.filter(r=>r.ev===e.id&&r.state!=='Refunded').length}</td><td>${S.unmatched.filter(u=>u.ev===e.id&&u.state==='Unresolved').length}</td><td class="sm">${payoutStatus(e)}</td><td><button class="btn sm" data-a="fOpenEv" data-p="${e.id}">Reconcile</button></td></tr>`}).join('')}</table></div>
+  ${fe?reconcile(fe):'<div class="card mut">Pick an event to reconcile.</div>'}${note('S02.4-5: reconciliation per event; unmatched payments get one audited manual refund entry and are then marked resolved; the payout is prepared by Beacon team and marked Paid by Beacon admin only (R6). Artist users see their own totals only.')}`};
+A.fOpenEv=p=>{V.st.fev=p;render()};
+function reconcile(e){const bs=S.bookings.filter(b=>b.ev===e.id),by={};bs.forEach(b=>by[b.state]=(by[b.state]||0)+1);const c=calc(e),pay=S.payments.filter(p=>BK(p.ref)&&BK(p.ref).ev===e.id&&p.result==='confirmed');
+  const gw=R2(pay.reduce((a,p)=>a+p.charge+p.gst,0)),refs=S.refunds.filter(r=>r.ev===e.id),um=S.unmatched.filter(u=>u.ev===e.id),po=payoutOf(e),g=gate(e),ps=payoutStatus(e),acc=ART(e.artist).accounts.find(a=>a.id===e.acc);
+  return`<h2>${esc(e.name)}</h2><div class="g2"><div class="card"><h3 style="margin-top:0">Reconciliation</h3><table><tr><td>Bookings by state</td><td>${Object.keys(by).map(k=>`<span class="chip ${bc(k)}">${k} ${by[k]}</span>`).join(' ')||'none'}</td></tr>
+   <tr><td>Collected</td><td class="r">${inr(c.collected)}</td></tr><tr><td>Convenience fee + GST (Beacon income)</td><td class="r">${inr(R2(c.convFee+c.convGst))}</td></tr><tr><td>Gateway charges + GST (paid out of the convenience fee)</td><td class="r">${inr(gw)}</td></tr>
+   <tr><td>Refunds (all states)</td><td class="r">${inr(R2(refs.reduce((a,r)=>a+r.amount,0)))}</td></tr><tr><td>Settlement</td><td class="r sm">domestic T+1, international T+2, in rupees</td></tr></table></div>
+  <div class="card"><h3 style="margin-top:0">Refunds</h3>${refs.map(r=>`<div class="row" style="border-bottom:1px solid var(--line);padding:5px 0"><div class="sp1"><b>${r.ref}</b> · ${r.type} · ${inr(r.amount)}<div class="mut sm">${esc(r.bearer||'')}</div></div><span class="chip ${r.state==='Refunded'?'g':'y'}">${r.state}</span>
+   ${r.state!=='Refunded'?`<button class="btn sm" data-a="fProc" data-p="${r.id}">Gateway completes it</button>`:''}</div>`).join('')||'<span class="mut">No refunds.</span>'}${refs.some(r=>r.state!=='Refunded')?'<div class="mut sm">Completing a refund sends M09 and, when an invoice exists, issues a credit note and sends M17.</div>':''}</div></div>
+  <div class="card"><h3 style="margin-top:0">Unmatched or duplicate payments</h3>${um.map(u=>`<div class="row" style="border-bottom:1px solid var(--line);padding:5px 0"><div class="sp1"><b>${u.gw}</b> · ${inr(u.amount)} · ${esc(u.note)}</div><span class="chip ${u.state==='Resolved'?'g':'r'}">${u.state}</span>
+   ${u.state==='Unresolved'?(can('manualRefund')?(u.refund?`<input type="text" id="rn-${u.id}" placeholder="Resolution note (required)" style="width:190px"><button class="btn sm" data-a="fResolve" data-p="${u.id}">Mark resolved</button>`:`<button class="btn sm" data-a="fManual" data-p="${u.id}">Make manual refund entry</button>`):`<button class="btn sm denied" data-a="sDeny" data-p="only Beacon team or Beacon admin can handle unmatched payments">Make manual refund entry</button>`):''}</div>`).join('')||'<span class="mut">None.</span>'}<div class="mut sm">One audited manual refund entry, then marked resolved. An unresolved one blocks the payout (R15).</div></div>
+  <div class="card"><h3 style="margin-top:0">Payout · <span class="chip b">${ps}</span></h3>
+   ${ps==='No payout (event cancelled)'?'<p class="mut">A cancelled event has no payout. The platform fee and ops charge (except S6) and the cost the reason puts on the artist are on the Beacon invoice, chased in the Finance ERP (R93, R104).</p>':payoutTable(e,true)}
+   <h3>Checks</h3>${g.map(x=>`<div class="${x.ok?'ok':'bad'}">${x.ok?'✔':'✘'} ${x.t}${x.paidOnly?' <span class="tag">at Paid</span>':''}</div>`).join('')}
+   ${ps==='No payout (nothing payable)'?'<div class="lock" style="margin-top:8px">Nothing is payable, so there is no payout record: Mark Ready and Mark Paid are not offered. The balance the artist owes is on the Beacon invoice.</div>':ps==='No payout (event cancelled)'?'':`<div class="row" style="margin-top:10px">${can('markReady')?`<button class="btn" data-a="fReady" data-p="${e.id}">Mark Ready</button>`:`<button class="btn denied" data-a="sDeny" data-p="only Beacon team or Beacon admin can prepare a payout">Mark Ready</button>`}
+    ${can('markPaid')?`<input type="text" id="payRef" placeholder="Payment reference (required)" style="max-width:240px"><button class="btn" data-a="fPaid" data-p="${e.id}">Mark Paid</button>`:`<button class="btn denied" data-a="sDeny" data-p="only Beacon admin can mark a payout Paid (R6)">Mark Paid</button>`}</div>`}
+   ${po.status==='Paid'?`<div class="ok sm" style="margin-top:6px">Paid · reference ${esc(po.paid.ref)} · by ${esc(po.paid.by)} · ${fd(po.paid.t)}</div>`:''}
+   ${acc&&!acc.verified?'<div class="warn sm" style="margin-top:6px">The chosen payout account is not verified. Beacon admin sets the flag in Artists.</div>':''}</div>`}
+A.fProc=p=>{const r=S.refunds.find(x=>x.id===p);if(!can('manualRefund')){return deny('only Beacon team or Beacon admin can complete refunds')}completeRefund(r);aud('Refund completed',r.ref,'Refund started','Refunded');toast('Refund completed');render()};
+A.fManual=p=>{const u=S.unmatched.find(x=>x.id===p),r={id:nid('r'),ref:u.gw,ev:u.ev,type:'manual',amount:u.amount,state:'Refund started',reason:u.note,who:me().u.name,t:S.now,bearer:'Gateway cost borne by Beacon',manual:true};S.refunds.push(r);u.refund=r.id;aud('Manual refund entry',u.gw,'',inr(u.amount));toast('Manual refund entry created and audited');render()};
+A.fResolve=p=>{const u=S.unmatched.find(x=>x.id===p),r=S.refunds.find(x=>x.id===u.refund),nt=val('rn-'+p);if(!nt){toast('A resolution note is required',true);return}u.resolvedNote=nt;if(r&&r.state!=='Refunded')completeRefund(r);u.state='Resolved';aud('Unmatched payment resolved',u.gw,'Unresolved','Resolved: '+nt);toast('Marked resolved');render()};
+function failing(e,paid){return gate(e).filter(x=>!x.ok&&(paid||!x.paidOnly)).map(x=>x.t)}
+A.fReady=p=>{const e=EVT(p);if(payoutStatus(e).startsWith('No payout'))return toast('Refused: '+payoutStatus(e)+'. There is nothing to mark Ready.',true);const f=failing(e,false);if(f.length){toast('Cannot mark Ready: '+f.join('; '),true);return}const po=payoutOf(e);if(po.status!=='Not paid'){toast('Already '+po.status,true);return}po.status='Ready';po.ready={by:me().u.name,t:S.now};aud('Payout marked Ready',e.name,'Not paid','Ready');toast('Payout is Ready. Opt-ins and the payout account are now closed.');render()};
+A.fPaid=p=>{const e=EVT(p),po=payoutOf(e);if(payoutStatus(e).startsWith('No payout'))return toast('Refused: '+payoutStatus(e)+'. There is nothing to mark Paid.',true);if(po.status==='Paid'){toast('This payout is already Paid.',true);return}if(po.status!=='Ready'){toast('Mark it Ready first (Beacon team checks, then Beacon admin pays).',true);return}const f=failing(e,true);if(f.length){toast('Cannot mark Paid: '+f.join('; '),true);return}
+  const ref=val('payRef');if(!ref){toast('The payment reference is required',true);return}po.status='Paid';po.paid={by:me().u.name,t:S.now,ref};aud('Payout marked Paid',e.name,'Ready','Paid, ref '+ref);toast('Payout marked Paid. Artist sees status Paid.');render()};
+
+/* ---------- Support ---------- */
+SS.support=()=>{const q=V.st.q,res=V.st.sres;
+  return`<h1>Support</h1><div class="row"><input type="text" id="sq" placeholder="Booking reference, email or phone" value="${esc(q||'')}" style="max-width:340px"><button class="btn" data-a="sFind">Look up</button><span class="mut sm">Try ${S.bookings[0]?S.bookings[0].ref:''} or priya@example.com</span></div>
+  ${res?(res.length?res.length>1?`<div class="card"><b>Several matches. Choose one:</b>${res.map(b=>`<div><button class="btn sec sm" style="margin:3px" data-a="sPickB" data-p="${b.ref}">${b.ref} · ${esc(S.fans[b.fan].name)} · ${b.state}</button></div>`).join('')}</div>`:'':`<div class="card">No match. Check the unmatched payments in Finance.</div>`):''}
+  ${V.st.sb?supportBooking(BK(V.st.sb)):''}${note('S15.6: look up by reference, email or phone across all artists; every lookup and re-send is audited with no buyer data in the entry; the team cannot change a booking. Artists and Door have no access.')}`};
+A.sFind=()=>{const q=val('sq').toLowerCase();V.st.q=q;const d=q.replace(/\D/g,'').slice(-10),r=S.bookings.filter(b=>{const f=S.fans[b.fan];return b.ref.toLowerCase()===q||f.email.toLowerCase()===q||(d.length>=10&&f.phone.slice(-10)===d)});V.st.sres=r;V.st.sb=r.length===1?r[0].ref:null;aud('Support lookup',r.length?r.length+' booking(s) found':'no match','','');render()};
+A.sPickB=p=>{V.st.sb=p;render()};
+function supportBooking(b){const f=S.fans[b.fan],e=EVT(b.ev);
+  return`<div class="card"><h3 style="margin-top:0">${b.ref} · ${esc(e.name)} · <span class="chip ${bc(b.state)}">${b.state}</span></h3><div class="sm">${esc(f.name)} · ${esc(f.email)} · ${esc(f.phone)} · ${b.qty} ticket(s) · ${inr(b.pb.total)}</div>
+  <h3>State history</h3><table>${b.hist.map(h=>`<tr><td class="sm">${h.from||'new'} → <b>${h.to}</b></td><td class="sm">${esc(h.reason)}</td><td class="sm mut">${esc(h.who)}</td></tr>`).join('')}</table>
+  <h3>Messages sent</h3>${S.msgs.filter(m=>m.ref===b.ref).map(m=>`<div class="sm">${m.code} ${m.name} · ${m.ch} · ${m.res}${m.resend?' · re-send':''}</div>`).join('')||'<span class="mut sm">None logged in this session.</span>'}
+  <div class="row" style="margin-top:8px">${LIVE.includes(b.state)?`<button class="btn sm" data-a="sResend" data-p="ticket|${b.ref}">Re-send ticket</button>`:''}${INV(b.ref)?`<button class="btn sm sec" data-a="sResend" data-p="invoice|${b.ref}">Re-send invoice</button>`:''}${S.notes.find(n=>n.ref===b.ref)?`<button class="btn sm sec" data-a="sResend" data-p="credit note|${b.ref}">Re-send credit note</button>`:''}
+   ${!LIVE.includes(b.state)?'<span class="mut sm">No ticket to re-send for this state.</span>':''}<button class="btn sm denied" data-a="sDeny" data-p="the support view cannot change a booking">Change booking</button></div></div>`}
+A.sResend=p=>{const [what,ref]=p.split('|'),b=BK(ref),f=S.fans[b.fan],m=msg(what==='ticket'?'M02':what==='invoice'?'M16':'M17','Re-send of '+what,f.email,'Email','Re-sent to the current verified contact',ref);m.resend=true;aud('Re-send '+what,ref,'','');render()};
+
+/* ---------- Tax ---------- */
+SS.tax=()=>{const mo=ms=>T(ms,{month:'short',year:'numeric'}),rows=[],lines=[];
+  S.events.forEach(e=>{const m={};S.invoices.filter(i=>i.ev===e.id).forEach(i=>{const b=BK(i.ref),k=mo(i.t);const r=m[k]=m[k]||{e,month:k,n:0,base:0,fee:0,gst:0,cn:0,cna:0};r.n++;r.base=R2(r.base+b.pb.ticket);r.fee=R2(r.fee+b.pb.fee);r.gst=R2(r.gst+b.pb.gst);
+      const c=S.notes.find(n=>n.ref===i.ref);if(c){r.cn++;r.cna=R2(r.cna+c.amount)}lines.push({ref:i.ref,e,month:k,base:b.pb.ticket,fee:b.pb.fee,gst:b.pb.gst,cn:c?c.no:'',cna:c?c.amount:0})});Object.values(m).forEach(r=>rows.push(r))});
+  V.st.taxRows=rows;V.st.taxLines=lines;
+  return`<h1>Tax view</h1><div class="card"><table><tr><th>Event</th><th>Month</th><th>Place of supply</th><th>Invoices</th><th class="r">Base (tickets)</th><th class="r">Convenience fee</th><th class="r">Tax by rate: GST ${S.conf.gstFee}% on fee</th><th>Credit notes</th></tr>
+  ${rows.map(r=>`<tr><td>${esc(r.e.name)}</td><td>${r.month}</td><td>${esc(venueState(r.e))}</td><td>${r.n}</td><td class="r">${inr(r.base)}</td><td class="r">${inr(r.fee)}</td><td class="r">${inr(r.gst)}</td><td>${r.cn} · ${inr(r.cna)}</td></tr>`).join('')||'<tr><td colspan=8 class="mut">No invoices yet.</td></tr>'}</table>
+  <div class="row" style="margin-top:8px"><button class="btn" data-a="xCsv">Export CSV</button><span class="mut sm">One row per booking in the CSV. Ticket GST rate, TCS/TDS, e-commerce operator status and the Rs 500 exemption are open with the tax adviser.</span></div></div>${note('S14.5: per event and per month; base amounts, tax by rate, refunds and credit notes; Beacon team only. The Artist statement is Release 2.')}`};
+A.xCsv=()=>{const r=V.st.taxLines||[],t='booking_ref,event,month,place_of_supply,base,convenience_fee,gst_rate_pct,gst_on_fee,credit_note,credit_amount\n'+r.map(x=>[x.ref,x.e.name,x.month,venueState(x.e),x.base,x.fee,S.conf.gstFee,x.gst,x.cn,x.cna].map(v=>'"'+v+'"').join(',')).join('\n');
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([t],{type:'text/csv'}));a.download='beacon-tax-export.csv';a.click();aud('Tax export','all events','','csv');toast('CSV downloaded')};
+
+/* ---------- Message log, audit ---------- */
+SS.msgs=()=>`<h1>Message log</h1><div class="card"><table><tr><th>Code</th><th>Message</th><th>To</th><th>Channel</th><th>Result</th><th>Ref</th></tr>${S.msgs.map(m=>`<tr><td><b>${m.code}</b></td><td>${m.name}${m.resend?' <span class="tag">re-send</span>':''}</td><td class="sm">${esc(m.to)}</td><td>${m.ch}</td><td>${m.res}</td><td>${m.ref||''}</td></tr>`).join('')||'<tr><td colspan=6 class="mut">Nothing sent yet. Simulate a fan in Scenarios.</td></tr>'}</table></div>${note('S15.5.2: one log of every message with type, trigger, recipient, channel and result. Sent once per trigger. Artists and Door cannot see it.')}`;
+SS.audit=()=>`<h1>Audit log</h1><div class="card"><table><tr><th>When</th><th>Who</th><th>Role</th><th>Action</th><th>Object</th><th>Before → after</th></tr>${S.audit.map(a=>`<tr><td class="sm">${T(a.t,{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'})}</td><td>${esc(a.who)}</td><td>${a.role}</td><td>${esc(a.action)}</td><td>${esc(a.obj)}</td><td class="sm">${esc(a.before)}${a.after?' → '+esc(a.after):''}</td></tr>`).join('')||'<tr><td colspan=6 class="mut">No entries yet. Create, edit, cancel or pay out something.</td></tr>'}</table></div>${note('S10.6: entries cannot be edited or deleted and never hold buyer personal data. Refused actions are logged as permission_denied.')}`;
+
+/* ---------- Artist invoices (Artist role) ---------- */
+SS.invoices=()=>{const a=ART(V.st.artist),evs=S.events.filter(e=>e.artist===a.id),bi=S.artistInv.filter(i=>i.artist===a.id);
+  return`<h1>Invoices</h1><h3>Beacon invoices to ${esc(a.name)}</h3><div class="card">${bi.map(i=>`<div class="row"><b>${i.no}</b><span>${esc(EVT(i.ev).name)}</span><span>${i.type} · final platform fee ${inr(i.finalFee)} · ${i.owed>0?'payable '+inr(i.owed):'netted at payout'}</span><span class="mut sm">${fd(i.t)}${i.cancelled?' · cancelled event':''}</span><button class="btn sm sec" data-a="xInvDl" data-p="a|${i.no}">Download</button></div>`).join('')||'<span class="mut">None yet. Raised after an event is Completed or Cancelled; none for a BeaconLive-produced show.</span>'}</div>
+  <h3>Buyer invoices for your events (view and download, no re-send)</h3><div class="card"><table>${S.invoices.filter(i=>evs.some(e=>e.id===i.ev)).map(i=>`<tr><td>${i.no}</td><td>${i.ref}</td><td>${esc(EVT(i.ev).name)}</td><td class="r">${inr(i.total)}</td><td><button class="btn sm sec" data-a="xInvDl" data-p="b|${i.no}">Download</button></td></tr>`).join('')||'<tr><td class="mut">None.</td></tr>'}</table></div>${note('R80: an Artist user can view and download buyer invoices for their own events. R94, R98: BeaconLive issues a Beacon invoice to the artist with lines by show type (platform fee, ops, production, services, loss balance); none for BeaconLive-produced.')}`};
+
+/* ---------- Artists admin ---------- */
+SS.artists=()=>{const adm=can('admin');return`<div class="row"><h1 class="sp1">Artists</h1>${adm?`<input type="text" id="naName" placeholder="New artist name" style="max-width:220px"><select id="naPal" style="width:auto"><option value="">Palette (required)</option>${S.palettes.map(p=>`<option>${p}</option>`).join('')}</select><button class="btn" data-a="aNew">Create artist</button>`:'<span class="chip k">Read only</span>'}</div>
+  <div class="card"><table><tr><th>Artist</th><th>Palette</th><th>Status</th><th>Sites</th><th>Events</th><th></th></tr>${S.artists.map(a=>`<tr><td><b>${esc(a.name)}</b></td><td>${a.palette}</td><td><span class="chip g">${a.status}</span></td><td class="sm">${a.sites.join(', ')||'none'}</td><td>${S.events.filter(e=>e.artist===a.id).length}</td><td><button class="btn sm" data-a="aOpen" data-p="${a.id}">Open</button></td></tr>`).join('')}</table></div>
+  <div class="card"><h3 style="margin-top:0">City list</h3>${S.cities.map(c=>`<span class="chip b">${c}</span> `).join('')}${adm?`<div class="row" style="margin-top:8px"><input type="text" id="newCity" placeholder="Add a city" style="max-width:200px"><button class="btn sm" data-a="aCity">Add</button></div>`:''}</div>${note('S11: Beacon admin creates the artist (name and palette required), allows sites, keeps the city list, sets sharing and payout accounts, and adds people. Beacon team can view only.')}`};
+SS.artist=()=>{const a=ART(V.st.aid),adm=can('admin'),ls=S.links.filter(l=>l.artist===a.id),dis=adm?'':'disabled';
+  return`<div class="row"><h1 class="sp1">${esc(a.name)}</h1>${role()==='Artist'?'':'<button class="btn gh" data-a="sGo" data-p="artists">All artists</button>'}</div>
+  <div class="g2"><div class="card"><h3 style="margin-top:0">Profile</h3>${FIELD('ap-name','Name',a.name,'text',!adm)}<label class="f" style="margin-top:8px">Palette (fixed set)</label><select id="ap-pal" ${dis}>${S.palettes.map(p=>`<option ${a.palette===p?'selected':''}>${p}</option>`).join('')}</select>
+    <label class="f" style="margin-top:8px">Logo</label><div class="lock">logo file (optional): placeholder</div>${adm?'<button class="btn sm" style="margin-top:8px" data-a="aSave">Save profile</button>':''}
+    <h3>Buyer data sharing</h3><label><input type="checkbox" id="ap-share" ${a.sharing?'checked':''} ${dis}> Share buyer data with this artist (off by default)</label>${adm?' <button class="btn sm" data-a="aShare">Apply</button>':''}</div>
+  <div class="card"><h3 style="margin-top:0">Allowed sites</h3>${a.sites.map(s=>`<div class="row"><span class="sp1">${esc(s)}</span>${adm?`<button class="btn sm gh" data-a="aSiteDel" data-p="${s}">Remove</button>`:''}</div>`).join('')||'<span class="mut">none</span>'}
+    ${adm?`<div class="row" style="margin-top:6px"><input type="text" id="siteN" placeholder="example.com" style="max-width:200px"><button class="btn sm" data-a="aSiteAdd">Add site</button></div>`:''}<div class="mut sm">Removing a site makes that artist's site refuse the checkout window ("Booking isn't available here").</div></div></div>
+  <div class="card"><h3 style="margin-top:0">Payout accounts (several, each with its own verified flag)</h3>${a.accounts.map(c=>`<div class="row" style="border-bottom:1px solid var(--line);padding:5px 0"><span class="sp1"><b>${esc(c.label)}</b> ${role()==='Artist'?'':`<span class="mut sm">${esc(c.log[c.log.length-1])}</span>`}</span>${role()==='Artist'?'':`<span class="chip ${c.verified?'g':'y'}">${c.verified?'Verified':'Not verified'}</span>`}${adm?`<button class="btn sm" data-a="aVerify" data-p="${c.id}">${c.verified?'Un-verify':'Mark verified'}</button>`:''}</div>`).join('')}
+    ${adm?`<div class="row" style="margin-top:6px"><input type="text" id="accN" placeholder="Bank ****1234" style="max-width:200px"><button class="btn sm" data-a="aAcc">Add account</button></div>`:''}</div>
+  <div class="card"><h3 style="margin-top:0">People linked to this artist</h3><table><tr><th>Person</th><th>Role</th><th>City limit</th><th></th></tr>${ls.map(l=>`<tr><td>${esc(USR(l.user).name)}</td><td>${l.role}</td><td>${l.city||'all cities'}</td><td>${adm?`<button class="btn sm gh" data-a="aLinkDel" data-p="${l.id}">Remove link</button>`:''}</td></tr>`).join('')||'<tr><td colspan=4 class="mut">No one yet. Add the first Artist user.</td></tr>'}</table>
+    ${adm?`<div class="row" style="margin-top:8px"><input type="text" id="lnName" placeholder="Person name" style="max-width:170px"><select id="lnRole" style="width:auto"><option>Artist</option><option>Door</option></select><select id="lnCity" style="width:auto"><option value="">all cities</option>${S.cities.map(c=>`<option>${c}</option>`).join('')}</select><button class="btn sm" data-a="aLink">Add link</button></div>`:''}
+    <div class="mut sm">One account, many links; other artists stay invisible to each other. A Door link may carry a city limit. A removed link ends access for that artist at once. Door manager is the Door role (no new role).</div></div>`};
+A.aOpen=p=>sgo('artist',{aid:p});
+A.aNew=()=>{const n=val('naName'),pal=val('naPal');if(!n||!pal){toast('Name and palette are required',true);return}if(S.artists.some(a=>a.name.toLowerCase()===n.toLowerCase())){toast('An artist with that name already exists',true);return}S.artists.push({id:nid('ar'),name:n,palette:pal,status:'Active',sharing:false,desc:'',sites:[],accounts:[]});aud('Artist created',n,'','');toast('Artist created. Add sites, a payout account and the first Artist user.');render()};
+A.aCity=()=>{const c=val('newCity');if(c&&S.cities.some(x=>x.toLowerCase()===c.toLowerCase())){toast('That city is already in the list',true);return}if(c){S.cities.push(c);aud('City added',c,'','');render()}};
+A.aSave=()=>{const a=ART(V.st.aid);const b=a.name+'/'+a.palette;a.name=val('ap-name')||a.name;a.palette=val('ap-pal');aud('Artist profile edited',a.name,b,a.name+'/'+a.palette);toast('Saved');render()};
+A.aShare=()=>{const a=ART(V.st.aid),v=val('ap-share');aud('Data sharing changed',a.name,String(a.sharing),String(v));a.sharing=v;toast('Sharing '+(v?'on':'off')+'. The Bookings view of the Artist user changes the next time it opens.');render()};
+A.aSiteDel=p=>{const a=ART(V.st.aid);a.sites=a.sites.filter(s=>s!==p);aud('Allowed site removed',a.name,p,'');render()};
+A.aSiteAdd=()=>{const s=val('siteN').toLowerCase();if(s&&(!/^[a-z0-9.-]+\.[a-z]{2,}$/.test(s)||/\s/.test(s))){toast('Enter a website address like example.com',true);return}if(s&&ART(V.st.aid).sites.includes(s)){toast('That site is already allowed',true);return}if(s){ART(V.st.aid).sites.push(s);aud('Allowed site added',ART(V.st.aid).name,'',s);render()}};
+A.aVerify=p=>{const c=ART(V.st.aid).accounts.find(x=>x.id===p);c.verified=!c.verified;c.log.push((c.verified?'Verified':'Un-verified')+' by '+me().u.name);aud('Payout account flag',c.label,'',String(c.verified));render()};
+A.aAcc=()=>{const l=val('accN');if(l){ART(V.st.aid).accounts.push({id:nid('ac'),label:l,verified:false,log:['Added by '+me().u.name]});aud('Payout account added',l,'','');render()}};
+A.aLink=()=>{const n=val('lnName');if(!n){toast('Name is required',true);return}let u=S.users.find(x=>x.name.toLowerCase()===n.toLowerCase());if(u&&S.links.some(l=>l.user===u.id&&l.artist===V.st.aid&&l.role===val('lnRole'))){toast('That person already has this link',true);return}if(!u){u={id:nid('u'),name:n,contact:'(new staff account)'};S.users.push(u)}
+  S.links.push({id:nid('l'),user:u.id,role:val('lnRole'),artist:V.st.aid,city:val('lnRole')==='Door'?val('lnCity')||null:null});aud('Link added',n,'',val('lnRole'));toast('Link is Active at once. Tell the person in person (no invitation message in release 1).');render()};
+A.aLinkDel=p=>{const l=S.links.find(x=>x.id===p),last=l.role==='Artist'&&S.links.filter(x=>x.artist===l.artist&&x.role==='Artist').length===1;S.links=S.links.filter(x=>x.id!==p);aud('Link removed',USR(l.user).name,l.role,'');toast(last?'Last Artist user removed: only Beacon admin can edit or cancel this artist\'s events until a new one is added.':'Link removed. That person loses access for this artist.');render()};
+
+/* ---------- Settings ---------- */
+SS.settings=()=>{const adm=can('admin'),c=S.conf;return`<h1>Settings</h1><div class="g2"><div class="card"><h3 style="margin-top:0">Convenience fee</h3><label class="f">Percentage of the ticket price (blank = Not set; confirmed 5% domestic, 17 Dec 2026, R101)</label><input type="number" id="s-fee" value="${c.feeRate??''}" ${adm?'':'disabled'}>
+  <label class="f" style="margin-top:8px">Rate on foreign cards (%)</label><input type="number" id="s-fi" value="${c.feeIntl??''}" ${adm?'':'disabled'}><label class="f" style="margin-top:8px">GST on the fee (%)</label><input type="number" id="s-gst" value="${c.gstFee}" ${adm?'':'disabled'}>${adm?'<button class="btn" style="margin-top:8px" data-a="stSave">Save</button>':'<div class="mut sm">Beacon admin changes these without a release.</div>'}</div>
+  <div class="card"><h3 style="margin-top:0">Gateway rate (Beacon's cost, never a fan line)</h3><label class="f">Percentage (illustrative)</label><input type="number" id="s-gw" value="${c.gwPct}" ${adm?'':'disabled'}><div class="mut sm">Not returned on a refund, no refund fee (R90). Domestic T+1, international T+2.</div>
+  <h3>Fee term starting values (R101, entered per event by Beacon admin)</h3><div class="sm">Platform-fee model per event, chosen by Beacon admin: Fixed fee (amount not set), Tiered, or Fixed percentage (not set). Tiered starting values (R101): ₹5,000 fixed up to ₹1,00,000 of ticket revenue (ex-GST); 8% of the part to ₹10,00,000; 6% above (marginal); GST ${c.gstFee}% on the fee. Ops ₹15,000 per event. Production at cost plus 10%. Gateway rates are still proposed.</div><h3>Tax rates</h3><div class="sm">GST on the convenience fee: ${c.gstFee}% · Ticket GST: <b>not decided</b> (tax adviser)</div></div></div>${note('S01 / S14.1: rates are settings, changed by Beacon admin with an audit entry; a rate change does not reprice a cart already held (S14.1.3).')}`};
+A.stSave=()=>{const f=val('s-fee'),g=val('s-gst'),w=val('s-gw'),fi=val('s-fi');if(fi!==''&&!(Number(fi)>=0&&Number(fi)<=100)){toast('Foreign-card rate must be between 0 and 100, or blank',true);return}if(f!==''&&!(Number(f)>=0&&Number(f)<=100)){toast('Convenience fee must be between 0 and 100, or blank for Not set',true);return}if(g===''||!(Number(g)>=0&&Number(g)<=100)){toast('GST on the fee must be between 0 and 100',true);return}if(w===''||!(Number(w)>=0&&Number(w)<=100)){toast('Gateway rate must be between 0 and 100',true);return}const b=JSON.stringify(S.conf);S.conf.feeRate=f===''?null:Number(f);S.conf.feeIntl=fi===''?null:Number(fi);S.conf.gstFee=Number(g);S.conf.gwPct=Number(w);aud('Rates changed','Settings',b,JSON.stringify(S.conf));toast('Saved');render()};
+A.xInvDl=p=>{const [k,no]=p.split('|'),i=k==='a'?S.artistInv.find(x=>x.no===no):S.invoices.find(x=>x.no===no);const t=k==='a'?`Beacon invoice ${no}\nIssuer: BeaconLive\nEvent: ${EVT(i.ev).name}\n${i.lines.map(l=>l[0]+': '+(l[1]==null?'not set':l[1])).join('\n')}\nEstimate: revenue ${i.estRev}, fee ${i.estFee}\nFinal: revenue ${i.finalRev}, fee ${i.finalFee}\nPayable by the artist: ${i.owed}\nGST, numbering and GSTIN: open with the tax adviser`:`Tax invoice ${no}\nIssuer: BeaconLive\nBooking: ${i.ref}\nEvent: ${EVT(i.ev).name}\nPlace of supply: ${i.pos}\nTotal: ${i.total}`;const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([t],{type:'text/plain'}));a.download=no.replace(/\//g,'-')+'.txt';a.click();toast('Downloaded '+no)};
+/* ===== SHELL: top bar, inspector (guide, state, messages, audit, scenarios), boot ===== */
+delete PERS.fan;delete PERS.fanzk;
+function newV(keep){const o=keep||{};return{persona:o.persona||'art1',sess:o.sess||{},session:o.session??null,fan:{screen:'event',ev:'e1',ref:null,qty:1,phone:'',next:null,bad:0,tab:'up'},st:{screen:null,artist:null,ev:null,tab:'details'},ui:o.ui||{notes:true,insp:true,itab:'guide'}}}
+function setPersona(p){dropFresh();V.sess[V.persona]=V.session;V.persona=p;V.session=V.sess[p]??null;V.fan={screen:'event',ev:'e1',ref:null,qty:1,phone:'',next:null,bad:0,tab:'up'};
+  if(p==='fanzk'&&V.sess.fanzk===undefined&&S.zkLinked)V.session='9820011111';
+  V.st={screen:null,artist:null,ev:null,tab:'details'};if(PERS[p].kind==='staff'){const ar=myArtists();if(ar.length===1)V.st.artist=ar[0].id}render()}
+A.persona=p=>setPersona(p);
+
+function topbar(){$('#top').innerHTML=`<b>Beacon Console · release 1 prototype (rounds 4 and 5)</b><select id="persona" aria-label="Persona">${Object.keys(PERS).map(k=>`<option value="${k}" ${V.persona===k?'selected':''}>${PERS[k].label}</option>`).join('')}</select>
+  <label><input type="checkbox" id="notesCk" ${V.ui.notes?'checked':''}> PRD notes</label><span class="sp"></span><span style="font-size:12px;color:#d0d0da">Demo clock: ${fdt(S.now)}</span><button data-a="tInsp" aria-pressed="${!!V.ui.insp}">Inspector</button><button data-a="xReset">Reset demo</button>`}
+let lastKey='';
+function render(){const m=$('#main'),key=V.persona+'|'+(PERS[V.persona].kind==='fan'?V.fan.screen+V.fan.ev:(V.st.screen||'')+(V.st.ev||'')),sc=m.scrollTop;
+  m.innerHTML=PERS[V.persona].kind==='fan'?fanView():staffView();m.scrollTop=key===lastKey?sc:0;lastKey=key;topbar();sidebar();insp()}
+
+/* ---------- inspector ---------- */
+const gsev=id=>{V.ui.sev=id};
+function fillForm(o){Object.keys(o).forEach(k=>{const x=gel(k);if(x){if(x.type==='checkbox')x.checked=!!o[k];else x.value=o[k]}});liveUpdate()}
+function newForm(o){setPersona('art1');dropFresh();A.sNew();fillForm(o)}
+const MUM={'f-name':'Zakir Khan: Secret Show, Mumbai','f-date':'2026-12-27','f-st':'19:00','f-et':'21:00','f-venue':'Phoenix Hall','f-addr':'Kurla, Mumbai','f-vs':'Maharashtra','f-sfd':'2026-12-16','f-sft':'10:00','f-sed':'2026-12-27','f-set':'17:00','f-price':1500,'f-cap':80,'f-acc':'ac1','sh-type':CO_P,'sh-intl':'Off','op-ops':true,'op-prod':true,'op-cost':6000};
+const GUIDE=[
+ ['1 · Artist user creates an event, one per show type (see the live fee)',[
+  ['Artist-produced: 54 seats at ₹1,200 (revenue ₹64,800)',()=>newForm({'f-name':'Demo: artist-produced','f-price':1200,'f-cap':54,'sh-type':ART_P})],
+  ['Co-produced: production cost and profit share fields appear',()=>newForm({'f-name':'Demo: co-produced','f-price':1500,'f-cap':60,'sh-type':CO_P,'op-ops':true,'op-prod':true,'op-cost':6000})],
+  ['BeaconLive-produced: artist fee, no platform fee',()=>newForm({'f-name':'Demo: BeaconLive-produced','f-price':800,'f-cap':100,'sh-type':BL_P,'op-prod':true,'op-cost':20000})],
+  ['International: Indian artist with buyers abroad (10% on foreign cards)',()=>newForm({'f-name':'Demo: foreign buyers','f-price':2000,'f-cap':100,'sh-type':ART_P,'sh-intl':INTL[2]})],
+  ['Show size ₹25,000 (fee ₹5,000 + GST ₹900)',()=>newForm({'f-price':250,'f-cap':100,'sh-type':ART_P})],
+  ['Show size ₹2,50,000 (fee ₹17,000)',()=>newForm({'f-price':2500,'f-cap':100,'sh-type':ART_P})],
+  ['Show size ₹10,00,000 (fee ₹77,000)',()=>newForm({'f-price':10000,'f-cap':100,'sh-type':ART_P})],
+  ['Show size ₹25,00,000 (fee ₹1,67,000)',()=>newForm({'f-price':25000,'f-cap':100,'sh-type':ART_P})]]],
+ ['2 · Beacon admin enters Fee terms, confirms and publishes (Mumbai Draft)',[
+  ['Meera tries to publish the Mumbai Draft: refused with a list',()=>{setPersona('art1');sgo('event',{ev:'e2',tab:'details'});A.sPublish()}],
+  ['Meera fills the Draft (Co-produced, ₹1,500 × 80) and saves',()=>{setPersona('art1');sgo('form',{ev:'e2'});fillForm(MUM);A.sSave()}],
+  ['Still refused: show type and Fee terms not confirmed or entered',()=>{setPersona('art1');sgo('event',{ev:'e2',tab:'details'});A.sPublish()}],
+  ['Beacon admin: Fee terms form (model Tiered, profit share 60, confirm, entered), then press Save',()=>{setPersona('admin');sgo('form',{ev:'e2'});fillForm({'ft-model':'Tiered','ft-share':60,'ft-conf':true,'ft-ent':true})}],
+  ['Beacon admin publishes the Mumbai Draft (press Save in the step above first; Fee terms lock)',()=>{setPersona('admin');sgo('event',{ev:'e2',tab:'details'});A.sPublish()}],
+  ['Admin opens the published form: show type and rates are read only',()=>{setPersona('admin');sgo('form',{ev:'e2'})}]]],
+ ['3 · Event with sales: locks, opt-ins, capacity, payout account',[
+  ['Edit the Secret Show: date, venue and price are locked',()=>{setPersona('art1');sgo('form',{ev:'e1'})}],
+  ['Unpublish is refused while bookings exist',()=>{setPersona('art1');sgo('event',{ev:'e1',tab:'details'});A.sUnpublish()}],
+  ['Meera ticks Ops after the first booking (allowed until the payout is Ready)',()=>{setPersona('art1');sgo('event',{ev:'e1',tab:'details'});gel('op-ops').checked=true;A.sOpt()}],
+  ['Capacity 54 to 80 after sales (fee follows final revenue)',()=>{setPersona('art1');sgo('event',{ev:'e1',tab:'details'});gel('capN').value=80;A.sCap()}],
+  ['Payout account: Meera sees labels only and may change it',()=>{setPersona('art1');sgo('event',{ev:'e1',tab:'details'})}],
+  ['Auto-picked account: Karan on Open Mic Night',()=>{setPersona('art2');sgo('event',{ev:'e3',tab:'details'})}],
+  ['Bookings tab: buyer data hidden for the Artist user',()=>{setPersona('art1');sgo('event',{ev:'e1',tab:'bookings'})}]]],
+ ['4 · Sales and cancels (Reset demo first)',[
+  ['Reset demo',()=>A.xReset()],
+  ['Simulate: a fan buys 2 tickets on the Secret Show',()=>{gsev('e1');A.xFan('paid')}],
+  ['Simulate: foreign-card fan on the Diaspora Night (10% fee)',()=>{gsev('e5');A.xFan('foreign')}],
+  ['Artist user opens Cancel on a no-sales Draft: sees only S1 and S2',()=>{setPersona('art1');sgo('event',{ev:'e2',tab:'details',cancel:true})}],
+  ['Admin cancels the Secret Show with S2: full refund, convenience fee returned',()=>{setPersona('admin');sgo('event',{ev:'e1',tab:'details',cancel:true,cr:'S2'})}],
+  ['Admin cancels Open Mic with S3 (weather): ticket price only, fee kept',()=>{setPersona('admin');sgo('event',{ev:'e3',tab:'details',cancel:true,cr:'S3',cnf:'Cyclone warning for Mumbai on 18 Dec'})}],
+  ['Admin cancels the Diaspora Night with S6 (BeaconLive cause): no fee, no ops',()=>{setPersona('admin');sgo('event',{ev:'e5',tab:'details',cancel:true,cr:'S6'})}],
+  ['S5 venue cause: needs "venue booked by"',()=>{setPersona('admin');sgo('event',{ev:'e4',tab:'details',cancel:true,cr:'S5'})}],
+  ['Beacon team: refunds in Finance (gateway completes them, M09)',()=>{setPersona('team');sgo('finance',{fev:'e1'})}]]],
+ ['5 · Money tab per show type, loss case, payout (Reset demo first)',[
+  ['Reset demo, then jump: all shows ended',()=>{A.xReset();gsev('e5');A.xClock('end')}],
+  ['Loss case, artist-produced: Secret Show, 4 seats = ₹4,800, below the ₹5,000 fee',()=>{setPersona('art1');sgo('event',{ev:'e1',tab:'money'})}],
+  ['Artist-produced with a profit and foreign buyers: Diaspora Night',()=>{setPersona('art1');sgo('event',{ev:'e5',tab:'money'})}],
+  ['Co-produced: Open Mic Night (Beacon admin sees the full derivation)',()=>{setPersona('admin');sgo('event',{ev:'e3',tab:'money'})}],
+  ['BeaconLive-produced: Comedy Special, fixed artist fee',()=>{setPersona('admin');sgo('event',{ev:'e4',tab:'money'})}],
+  ['Artist user (Karan): money view shows no gateway or convenience fee figure',()=>{setPersona('art2');sgo('event',{ev:'e3',tab:'money'})}],
+  ['Finance: loss case has no Mark Ready or Paid',()=>{setPersona('team');sgo('finance',{fev:'e1'})}],
+  ['Finance: Mark Ready, then Mark Paid (Diaspora Night)',()=>{setPersona('team');sgo('finance',{fev:'e5'})}],
+  ['Artist user: Beacon invoices',()=>{setPersona('art1');sgo('invoices')}],
+  ['Tax view and CSV export',()=>{setPersona('team');sgo('tax')}]]],
+ ['6 · Door check-in',[
+  ['Door (Imran): events greyed out, check-in not open yet',()=>setPersona('door1')],
+  ['Open check-in with the demo clock, Neha scans',()=>{gsev('e1');A.xClock('checkin');setPersona('door2');sgo('scan')}],
+  ['Artist user scans, sees the entry view and can undo',()=>{gsev('e1');A.xClock('checkin');setPersona('art1');sgo('scan')}]]],
+ ['7 · Beacon admin onboards an artist',[
+  ['Artists: create, sites, accounts, people',()=>{setPersona('admin');sgo('artists')}],
+  ['Open Zakir Khan Live',()=>{setPersona('admin');sgo('artist',{aid:'zk'})}],
+  ['Settings: convenience fee, gateway rate',()=>{setPersona('admin');sgo('settings')}]]],
+ ['8 · Support, messages, audit, access walls',[
+  ['Support lookup and re-send',()=>{setPersona('team');sgo('support')}],
+  ['Message log (M09 and M10 wording)',()=>{setPersona('team');sgo('msgs')}],
+  ['Audit log',()=>{setPersona('admin');sgo('audit')}],
+  ['Karan (other artist) sees only his own events',()=>setPersona('art2')],
+  ['Staff with no usable link',()=>setPersona('gone')]]]];
+A.guide=p=>{const [i,j]=p.split('.');GUIDE[i][1][j][1]()};
+function insp(){const el=$('#insp');el.className=V.ui.insp?'':'off';if(!V.ui.insp){el.innerHTML='';return}const t=V.ui.itab;
+  const tabs=[['guide','Guide'],['state','State'],['msgs','Messages'],['aud','Audit'],['scen','Scenarios']];
+  let body='';
+  if(t==='guide')body=`<div class="pad"><p class="mut">Click a step to jump to it. The data is shared: what a simulated fan books shows up at the door, in the console and in finance. Based on the PRDs after rounds 4 and 5 (R92 to R106): show type and international flag, platform-fee model (Fixed, Tiered, Fixed percentage), payout per show type, cancel reasons S1 to S7. All numbers are the starting values confirmed on 17 Dec 2026 (R101), entered by Beacon admin; gateway rates are still proposed. No fan screens in this build.</p>${GUIDE.map((g,i)=>`<details ${i<1?'open':''}><summary>${g[0]}</summary><div class="steps">${g[1].map((s,j)=>`<button data-a="guide" data-p="${i}.${j}">${s[0]}</button>`).join('')}</div></details>`).join('')}</div>`;
+  if(t==='state')body=`<div class="pad">${S.events.map(e=>`<div class="card" style="margin:6px 0"><b>${esc(e.name||'(new)')}</b> <span class="chip ${stc(evState(e))}">${evState(e)}</span><div class="sm mut">Sold ${sold(e)} · seats taken ${seatsTaken(e)} / ${e.cap??'—'} · payout: ${payoutStatus(e)}${hasLock(e)?' · <b>locked</b>':''}</div></div>`).join('')}
+   <h3>Bookings</h3>${S.bookings.slice(-14).reverse().map(b=>`<div class="sm"><b>${b.ref}</b> ${esc(S.fans[b.fan].name)} ×${b.qty} <span class="chip ${bc(b.state)}">${b.state}</span>${b.state==='Held'&&b.hold>Date.now()?` <span class="timer" data-hold="${b.ref}"></span>`:''}</div>`).join('')}
+   <h3>Waitlist</h3>${S.waitlist.map(w=>`<div class="sm">${esc(w.name)} · ${esc(EVT(w.ev).name)} · ${w.notified?'told':'not told'}</div>`).join('')||'<span class="mut sm">No one on the waitlist.</span>'}<div class="mut sm" style="margin-top:8px">Permission denials logged: ${S.denied}</div></div>`;
+  if(t==='msgs')body=`<div class="pad"><p class="mut sm">Messages the platform sent to fans (SMS, email, WhatsApp when available).</p>${S.msgs.map(m=>`<div class="msg"><b>${m.code}</b> ${m.name}<div class="m">${m.ch} → ${esc(m.to)}</div><div class="sm">${esc(m.body)}</div></div>`).join('')||'<span class="mut sm">No messages sent yet.</span>'}</div>`;
+  if(t==='aud')body=`<div class="pad">${S.audit.slice(0,40).map(a=>`<div class="msg"><b>${esc(a.action)}</b> · ${esc(a.obj)}<div class="m">${esc(a.who)} (${a.role})</div></div>`).join('')||'<span class="mut sm">No audit entries yet.</span>'}</div>`;
+  if(t==='scen')body=`<div class="pad"><h3>Event the buttons act on</h3><select id="sev">${S.events.filter(e=>e.base!=='Draft').map(e=>`<option value="${e.id}" ${sevt().id===e.id?'selected':''}>${esc(e.name)} · ${evState(e)}</option>`).join('')}</select>
+   <h3>Demo clock</h3><div class="sm mut">Check-in opens 2 hours before the start; the show completes at its end time. Both are automatic. Shows end on 18, 19, 20 and 21 Dec.</div><div class="row" style="margin:6px 0"><button class="btn sm" data-a="xClock" data-p="checkin">Jump: check-in open</button><button class="btn sm" data-a="xClock" data-p="end">Jump: show ended</button><button class="btn sm gh" data-a="xClock" data-p="reset">Back to now</button></div><div class="mut sm">Back to now only moves the clock; bookings, invoices and check-ins stay. Use Reset demo for a clean slate.</div>
+   <h3>Simulate fans on that event</h3><div class="col"><button class="btn sm sec" data-a="xFan" data-p="paid">Fan buys 2 tickets (Confirmed, invoice, messages)</button><button class="btn sm sec" data-a="xFan" data-p="fill">Fill the show (sell every remaining seat)</button><button class="btn sm sec" data-a="xFan" data-p="foreign">Foreign-card fan buys 2 (international flag only)</button><button class="btn sm sec" data-a="xFan" data-p="held">Fan holds 1 ticket (Held, 7 min)</button><button class="btn sm sec" data-a="xFan" data-p="pending">Fan has a payment pending</button><button class="btn sm sec" data-a="xSettle">Pending payments confirm (also lands a payment that was in progress at a cancel)</button><button class="btn sm sec" data-a="xFan" data-p="late">A late payment arrives (auto refund)</button><button class="btn sm sec" data-a="xFan" data-p="wl">Fan joins the waitlist</button><button class="btn sm sec" data-a="xSold">Make it sold out</button><button class="btn sm sec" data-a="xDup">A duplicate payment arrives (unmatched)</button></div>
+   <h3>Convenience fee rate in the data</h3><div class="row"><button class="btn sm sec" data-a="xRate" data-p="5">5% (confirmed starting value)</button><button class="btn sm sec" data-a="xRate" data-p="none">Not set</button></div><div class="mut sm">Applies to new bookings.</div></div>`;
+  if(t!=='scen'&&t!=='guide')body='<div class="pad mut sm" style="padding-bottom:0">Demo inspector: shows all data, not what the current role would see.</div>'+body;
+  el.innerHTML=`<div class="tabs">${tabs.map(x=>`<button class="${t===x[0]?'on':''}" data-a="iTab" data-p="${x[0]}">${x[1]}</button>`).join('')}</div>${body}`}
+A.iTab=p=>{V.ui.itab=p;insp()};A.tInsp=()=>{V.ui.insp=!V.ui.insp;insp()};
+A.xReset=()=>{const k={ui:V.ui};seed();V=newV(k);setPersona('art1');toast('Demo data reset')};
+A.xClock=p=>{const e=sevt();if(p!=='reset'&&!e.start){toast('That event has no date yet.',true);return}S.now=p==='checkin'?Math.max(S.now,e.start-e.lead*36e5+6e4):p==='end'?Math.max(S.now,e.end+6e4):ist(2026,12,16,18,0);tick();toast('Clock: '+fdt(S.now));render()};
+A.xSold=()=>{const e=sevt();e.cap=Math.max(seatsTaken(e),1);toast(e.name+' is sold out');render()};
+A.xDown=()=>{S.sc.down=!S.sc.down;render()};
+A.xSales=p=>{const e=EVT('e1');if(p==='notstarted'){e.salesFrom=S.now+3*864e5;e.salesTo=ist(2026,12,20,17,0)}else if(p==='ended'){e.salesFrom=ist(2026,12,1,10,0);e.salesTo=S.now-36e5}else{e.salesFrom=ist(2026,12,10,10,0);e.salesTo=ist(2026,12,20,17,0)}render()};
+A.xHold=()=>{const b=BK(V.fan.ref);if(b&&b.state==='Held'){b.hold=Date.now()+8000;toast('Hold ends in 8 seconds')}else toast('No live hold. Get to a cart first.',true)};
+A.xDup=()=>{S.unmatched.push({id:nid('um'),gw:'CF-'+(91000+uid),amount:1270.8,ev:sevt().id,state:'Unresolved',note:'A second payment on a paid booking',refund:null});toast('Duplicate payment added. It blocks the payout until handled in Finance.');render()};
+A.xRate=p=>{S.conf.feeRate=p==='none'?null:5;toast('Convenience fee rate: '+(p==='none'?'Not set':'5% (illustrative)'));render()};
+A.xZk=()=>{S.zkLinked=!S.zkLinked;V.sess.fanzk=S.zkLinked?'9820011111':null;toast('ZK login '+(S.zkLinked?'On':'Off')+'. Re-select the ZK fan persona.');render()};
+
+/* ---------- boot ---------- */
+document.addEventListener('click',e=>{const t=e.target.closest('[data-a]');if(!t)return;e.preventDefault();const f=A[t.dataset.a];if(f)f(t.dataset.p,t);else console.warn('no action',t.dataset.a)});
+document.addEventListener('input',e=>{if(e.target.closest&&e.target.closest('#evform'))liveUpdate()});
+document.addEventListener('change',e=>{if(e.target.closest&&e.target.closest('#evform'))liveUpdate();if(e.target.id==='sev'){V.ui.sev=e.target.value;insp()}
+  if(['c-reason','c-vb'].includes(e.target.id)){V.st.cnote=val('cWhy');V.st.cnf=val('c-nfwhy');if(e.target.id==='c-reason'){V.st.cr=e.target.value;V.st.cvb=''}else V.st.cvb=e.target.value;render()}
+  if(e.target.id==='persona')setPersona(e.target.value);if(e.target.id==='notesCk'){V.ui.notes=e.target.checked;render()}});
+seed();V=newV();setPersona('art1');setInterval(tick,1000);
+</script></body></html>
